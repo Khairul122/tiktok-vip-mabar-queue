@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!ingestor-node/.env.example
+
+# SQLite database files
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Rust build artifacts
+backend/target/
+backend/target-test/
+**/*.rs.bk
+
+# Node.js & Frontend build artifacts
+**/node_modules/
+**/dist/
+*.log
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db

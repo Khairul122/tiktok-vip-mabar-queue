@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+html,
+body {
+  min-height: 100%;
+}
+
+body.obs-overlay-mode {
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden;
+}
