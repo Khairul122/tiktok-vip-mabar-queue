@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, Crown, Eye, EyeOff, Loader2, XCircle } from "lucide-react";
 import { AssetImage } from "../components/AssetImage";
@@ -106,10 +107,11 @@ export function RegisterPage() {
 
   return (
     <div className="desk-surface min-h-screen flex items-center justify-center p-4">
-      <div
-        className={`w-full max-w-lg desk-panel rounded-xl p-6 sm:p-7 page-enter ${
-          langSwitching ? "lang-switch-fade" : ""
-        }`}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: langSwitching ? 0.76 : 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-lg desk-panel rounded-xl p-6 sm:p-7"
       >
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -289,7 +291,7 @@ export function RegisterPage() {
             {t("auth.loginHere")}
           </Link>
         </p>
-      </div>
+      </motion.div>
     </div>
   );
 }

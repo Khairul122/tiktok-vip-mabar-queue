@@ -107,38 +107,6 @@ dialog[open] {
   animation: vip-slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Page route entrance transition */
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.page-enter {
-  animation: page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Language switch subtle text/content fade */
-@keyframes lang-switch-fade {
-  from {
-    opacity: 0.45;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.lang-switch-fade {
-  animation: lang-switch-fade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 /* View Transitions API for Light <-> Dark theme */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -183,9 +151,7 @@ dialog[open] {
 
 @media (prefers-reduced-motion: reduce) {
   dialog[open],
-  .animate-vip-slide,
-  .page-enter,
-  .lang-switch-fade {
+  .animate-vip-slide {
     animation: none !important;
   }
 

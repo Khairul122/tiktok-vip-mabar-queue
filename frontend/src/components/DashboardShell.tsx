@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -352,14 +353,15 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main
+        <motion.main
           key={location.pathname}
-          className={`mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6 page-enter ${
-            langSwitching ? "lang-switch-fade" : ""
-          }`}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: langSwitching ? 0.76 : 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6"
         >
           {children}
-        </main>
+        </motion.main>
       </div>
     </div>
   );

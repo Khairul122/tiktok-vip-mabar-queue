@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { useParams } from "react-router-dom";
 import {
   CheckCircle2,
@@ -235,10 +236,11 @@ export function PublicQueuePage() {
         </div>
       </header>
 
-      <main
-        className={`mx-auto max-w-3xl p-4 space-y-5 page-enter ${
-          langSwitching ? "lang-switch-fade" : ""
-        }`}
+      <motion.main
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: langSwitching ? 0.76 : 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="mx-auto max-w-3xl p-4 space-y-5"
       >
         {!activeSession ? (
           <section className="desk-panel rounded-xl p-8 text-center space-y-4">
@@ -466,7 +468,7 @@ export function PublicQueuePage() {
             </section>
           </>
         )}
-      </main>
+      </motion.main>
 
       <MessageDialog
         open={showClaimInfo}

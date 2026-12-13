@@ -1,3 +1,4 @@
+import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { DashboardProvider } from "./context/DashboardContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
@@ -21,27 +22,29 @@ function DashboardRoutesWrapper() {
 
 export function App() {
   return (
-    <PreferencesProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+    <MotionConfig reducedMotion="user">
+      <PreferencesProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
 
-          <Route path="/dashboard" element={<DashboardRoutesWrapper />}>
-            <Route index element={<DashboardPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
-            <Route path="sessions" element={<SessionsPage />} />
-            <Route path="logs" element={<LogsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-          </Route>
+            <Route path="/dashboard" element={<DashboardRoutesWrapper />}>
+              <Route index element={<DashboardPage />} />
+              <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="sessions" element={<SessionsPage />} />
+              <Route path="logs" element={<LogsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
 
-          <Route path="/overlay/:overlayToken" element={<OverlayPage />} />
-          <Route path="/q/:streamerSlug" element={<PublicQueuePage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </PreferencesProvider>
+            <Route path="/overlay/:overlayToken" element={<OverlayPage />} />
+            <Route path="/q/:streamerSlug" element={<PublicQueuePage />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </PreferencesProvider>
+    </MotionConfig>
   );
 }
 

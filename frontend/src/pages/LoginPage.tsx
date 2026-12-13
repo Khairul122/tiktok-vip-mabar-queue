@@ -1,7 +1,14 @@
 import { FormEvent, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { Crown, Eye, EyeOff, Lock, Shield, UserCheck } from "lucide-react";
 import { AssetImage } from "../components/AssetImage";
+import {
+  AmbientGridBackdrop,
+  SegmentedTabs,
+  TactileButton,
+  TiltDepthCard,
+} from "../components/MotionPrimitives";
 import { PreferencesToggle } from "../components/PreferencesToggle";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError, getStoredToken, saveAuthSession } from "../lib/apiClient";
@@ -65,12 +72,15 @@ export function LoginPage() {
   }
 
   return (
-    <div className="desk-surface min-h-screen flex items-center justify-center p-4">
-      <div
-        className={`w-full max-w-md desk-panel rounded-xl p-6 sm:p-7 page-enter ${
-          langSwitching ? "lang-switch-fade" : ""
-        }`}
+    <div className="desk-surface relative min-h-screen flex items-center justify-center overflow-hidden p-4">
+      <AmbientGridBackdrop />
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: langSwitching ? 0.76 : 1, y: 0 }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 w-full max-w-md"
       >
+        <TiltDepthCard maxTilt={3} className="desk-panel rounded-xl p-6 sm:p-7 shadow-lg dark:shadow-black/30">
         {/* Header Brand */}
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -95,37 +105,28 @@ export function LoginPage() {
         </div>
 
         {/* 2 Tab: Streamer vs Moderator */}
-        <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0B0F19] p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setAccountType("streamer");
+        <div className="mb-5">
+          <SegmentedTabs
+            layoutId="login-account-tab"
+            value={accountType}
+            onChange={(val) => {
+              setAccountType(val);
               setError(null);
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold transition ${
-              accountType === "streamer"
-                ? "bg-amber-500 text-slate-950"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <UserCheck className="h-3.5 w-3.5" />
-            {t("auth.tabStreamer")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAccountType("moderator");
-              setError(null);
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold transition ${
-              accountType === "moderator"
-                ? "bg-amber-500 text-slate-950"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" />
-            {t("auth.tabModerator")}
-          </button>
+            className="grid w-full grid-cols-2"
+            items={[
+              {
+                id: "streamer",
+                label: t("auth.tabStreamer"),
+                icon: <UserCheck className="h-3.5 w-3.5" />,
+              },
+              {
+                id: "moderator",
+                label: t("auth.tabModerator"),
+                icon: <Shield className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -189,13 +190,21 @@ export function LoginPage() {
             </div>
           </div>
 
-          {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
-              {error}
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+              >
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <button
+          <TactileButton
             type="submit"
             disabled={loading}
             className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
@@ -205,7 +214,7 @@ export function LoginPage() {
               : accountType === "streamer"
                 ? t("auth.loginBtnStreamer")
                 : t("auth.loginBtnModerator")}
-          </button>
+          </TactileButton>
         </form>
 
         {/* Demo Quick Fill */}
@@ -247,7 +256,8 @@ export function LoginPage() {
             {t("auth.registerHere")}
           </Link>
         </p>
-      </div>
+        </TiltDepthCard>
+      </motion.div>
     </div>
   );
 }
