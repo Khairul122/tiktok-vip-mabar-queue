@@ -37,6 +37,9 @@ async fn setup_test_app() -> (AppState, Streamer, StreamSession) {
     let config = AppConfig {
         database_url: "sqlite::memory:".to_string(),
         bind_addr: "127.0.0.1:0".to_string(),
+        https_bind_addr: "127.0.0.1:0".to_string(),
+        tls_cert_path: None,
+        tls_key_path: None,
         ingest_hmac_secret: "test-ingest-secret".to_string(),
         session_secret: "test-session-secret".to_string(),
         master_encryption_key: master_key,

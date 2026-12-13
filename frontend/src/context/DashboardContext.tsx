@@ -7,8 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { MessageDialog, type MessageDialogType } from "../components/MessageDialog";
+import { TACTILE_SPRING } from "../components/MotionPrimitives";
 import { usePreferences } from "./PreferencesContext";
 import {
   api,
@@ -306,7 +308,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const requestLogout = useCallback(() => {
     openConfirm({
-      type: "confirm",
+      type: "warning",
       title: t("nav.logoutTitle"),
       description: t("nav.logoutDesc"),
       confirmLabel: t("nav.logoutConfirm"),
@@ -321,7 +323,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setSnapshot(null);
         setSessionId("");
-        navigate("/login", { replace: true });
+        navigate("/login", { replace: true, state: { loggedOut: true } });
       },
     });
   }, [navigate, openConfirm, t]);
@@ -358,21 +360,30 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     >
       {children}
 
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
-          <div
-            className={`rounded-lg border px-4 py-3 text-xs font-semibold shadow-xl ${
-              toast.kind === "vip"
-                ? "border-amber-500/60 bg-white dark:bg-[#121826] text-amber-700 dark:text-amber-300"
-                : toast.kind === "err"
-                  ? "border-rose-500/50 bg-white dark:bg-[#121826] text-rose-700 dark:text-rose-300"
-                  : "border-emerald-500/50 bg-white dark:bg-[#121826] text-emerald-700 dark:text-emerald-300"
-            }`}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={`${toast.kind}-${toast.text}`}
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={TACTILE_SPRING}
+            className="fixed bottom-4 right-4 z-50 max-w-sm"
           >
-            {toast.text}
-          </div>
-        </div>
-      )}
+            <div
+              className={`rounded-lg border px-4 py-3 text-xs font-semibold shadow-xl ${
+                toast.kind === "vip"
+                  ? "border-amber-500/60 bg-white dark:bg-[#121826] text-amber-700 dark:text-amber-300"
+                  : toast.kind === "err"
+                    ? "border-rose-500/50 bg-white dark:bg-[#121826] text-rose-700 dark:text-rose-300"
+                    : "border-emerald-500/50 bg-white dark:bg-[#121826] text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              {toast.text}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {confirmDialog && (
         <MessageDialog

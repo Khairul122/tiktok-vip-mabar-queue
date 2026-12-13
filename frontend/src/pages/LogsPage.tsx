@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { RefreshCw } from "lucide-react";
 import { DashboardShell } from "../components/DashboardShell";
+import { CRISP_EASE, SegmentedTabs, TactileButton } from "../components/MotionPrimitives";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError } from "../lib/apiClient";
@@ -58,7 +60,7 @@ export function LogsPage() {
       subtitle={t("logs.subtitle")}
       headerActions={
         isStreamer ? (
-          <button
+          <TactileButton
             type="button"
             onClick={() => void loadLogs()}
             disabled={loading}
@@ -66,7 +68,7 @@ export function LogsPage() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             {t("common.refresh")}
-          </button>
+          </TactileButton>
         ) : undefined
       }
     >
@@ -118,16 +120,17 @@ export function LogsPage() {
                     </option>
                   ))}
                 </select>
-                <select
+                <SegmentedTabs
+                  layoutId="logs-status-filter"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0B0F19] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="ALL">Status: ALL</option>
-                  <option value="PROCESSED">PROCESSED</option>
-                  <option value="IGNORED">IGNORED</option>
-                  <option value="FAILED">FAILED</option>
-                </select>
+                  onChange={setStatusFilter}
+                  items={[
+                    { id: "ALL", label: "ALL" },
+                    { id: "PROCESSED", label: "PROCESSED" },
+                    { id: "IGNORED", label: "IGNORED" },
+                    { id: "FAILED", label: "FAILED" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -141,44 +144,51 @@ export function LogsPage() {
               </p>
             ) : (
               <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
-                {filteredLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                          {log.source}
-                        </span>
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            log.processed_status === "PROCESSED"
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : log.processed_status === "FAILED"
-                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                                : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {log.processed_status}
+                <AnimatePresence initial={false}>
+                  {filteredLogs.map((log) => (
+                    <motion.div
+                      layout
+                      key={log.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: CRISP_EASE }}
+                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                            {log.source}
+                          </span>
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                              log.processed_status === "PROCESSED"
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : log.processed_status === "FAILED"
+                                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                  : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {log.processed_status}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {new Date(log.received_at).toLocaleString(
+                            lang === "en" ? "en-US" : "id-ID"
+                          )}
                         </span>
                       </div>
-                      <span className="font-mono text-[11px] text-slate-500">
-                        {new Date(log.received_at).toLocaleString(
-                          lang === "en" ? "en-US" : "id-ID"
-                        )}
-                      </span>
-                    </div>
-                    {log.error_message && (
-                      <p className="mb-1 text-[11px] text-rose-600 dark:text-rose-300">
-                        {log.error_message}
+                      {log.error_message && (
+                        <p className="mb-1 text-[11px] text-rose-600 dark:text-rose-300">
+                          {log.error_message}
+                        </p>
+                      )}
+                      <p className="break-all font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        {log.payload_json}
                       </p>
-                    )}
-                    <p className="break-all font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {log.payload_json}
-                    </p>
-                  </div>
-                ))}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </section>

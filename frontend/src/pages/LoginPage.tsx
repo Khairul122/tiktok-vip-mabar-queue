@@ -1,8 +1,9 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Crown, Eye, EyeOff, Lock, Shield, UserCheck } from "lucide-react";
 import { AssetImage } from "../components/AssetImage";
+import { MessageDialog, type MessageDialogType } from "../components/MessageDialog";
 import {
   AmbientGridBackdrop,
   SegmentedTabs,
@@ -14,8 +15,18 @@ import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError, getStoredToken, saveAuthSession } from "../lib/apiClient";
 import type { AccountType } from "../types/api";
 
+interface AuthDialogState {
+  type: MessageDialogType;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  showCancel?: boolean;
+  onConfirm: () => void;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t, langSwitching } = usePreferences();
   const [accountType, setAccountType] = useState<AccountType>("streamer");
   const [streamerSlug, setStreamerSlug] = useState("");
@@ -24,19 +35,45 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authDialog, setAuthDialog] = useState<AuthDialogState | null>(null);
+  const checkedMountTokenRef = useRef(false);
 
   useEffect(() => {
+    if (checkedMountTokenRef.current) return;
+    checkedMountTokenRef.current = true;
     if (getStoredToken()) {
       navigate("/dashboard", { replace: true });
     }
   }, [navigate]);
+
+  useEffect(() => {
+    const state = location.state as { loggedOut?: boolean } | null;
+    if (state?.loggedOut) {
+      setAuthDialog({
+        type: "success",
+        title: t("nav.logoutSuccessTitle"),
+        description: t("nav.logoutSuccessDesc"),
+        showCancel: false,
+        onConfirm: () => setAuthDialog(null),
+      });
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate, t]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
     if (accountType === "moderator" && !streamerSlug.trim()) {
-      setError("Slug Streamer wajib diisi untuk login sebagai Moderator.");
+      const msg = t("auth.loginSlugRequired");
+      setError(msg);
+      setAuthDialog({
+        type: "danger",
+        title: t("auth.loginErrorTitle"),
+        description: msg,
+        showCancel: false,
+        onConfirm: () => setAuthDialog(null),
+      });
       return;
     }
 
@@ -49,9 +86,29 @@ export function LoginPage() {
         password,
       });
       saveAuthSession(res);
-      navigate("/dashboard", { replace: true });
+      setAuthDialog({
+        type: "success",
+        title: t("auth.loginSuccessTitle"),
+        description: t("auth.loginSuccessDesc", {
+          name: res.display_name || res.username,
+        }),
+        confirmLabel: t("auth.loginSuccessBtn"),
+        showCancel: false,
+        onConfirm: () => {
+          setAuthDialog(null);
+          navigate("/dashboard", { replace: true });
+        },
+      });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Login gagal");
+      const msg = err instanceof ApiError ? err.message : t("auth.loginErrorTitle");
+      setError(msg);
+      setAuthDialog({
+        type: "danger",
+        title: t("auth.loginErrorTitle"),
+        description: msg,
+        showCancel: false,
+        onConfirm: () => setAuthDialog(null),
+      });
     } finally {
       setLoading(false);
     }
@@ -258,6 +315,19 @@ export function LoginPage() {
         </p>
         </TiltDepthCard>
       </motion.div>
+
+      {authDialog && (
+        <MessageDialog
+          open
+          type={authDialog.type}
+          title={authDialog.title}
+          description={authDialog.description}
+          confirmLabel={authDialog.confirmLabel}
+          showCancel={authDialog.showCancel}
+          onConfirm={authDialog.onConfirm}
+          onCancel={authDialog.onConfirm}
+        />
+      )}
     </div>
   );
 }

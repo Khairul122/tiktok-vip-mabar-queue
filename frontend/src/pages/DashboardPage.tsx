@@ -1,4 +1,5 @@
 import { FormEvent, Fragment, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -22,6 +23,13 @@ import {
 import { AfkCountdown } from "../components/AfkCountdown";
 import { AssetImage } from "../components/AssetImage";
 import { DashboardShell } from "../components/DashboardShell";
+import {
+  CRISP_EASE,
+  SegmentedTabs,
+  TACTILE_SPRING,
+  TactileButton,
+  TiltDepthCard,
+} from "../components/MotionPrimitives";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { api } from "../lib/apiClient";
@@ -256,7 +264,7 @@ export function DashboardPage() {
                   className="w-11 bg-transparent text-center font-mono text-sm font-bold text-slate-900 dark:text-white focus:outline-none"
                   aria-label={t("arena.callNext")}
                 />
-                <button
+                <TactileButton
                   type="button"
                   onClick={() =>
                     runAction(
@@ -268,11 +276,11 @@ export function DashboardPage() {
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {t("arena.callNext")}
-                </button>
+                </TactileButton>
               </div>
 
               {snapshot.called.length > 0 && (
-                <button
+                <TactileButton
                   type="button"
                   onClick={() =>
                     runAction(
@@ -288,11 +296,11 @@ export function DashboardPage() {
                 >
                   <Play className="h-3.5 w-3.5" />
                   {t("arena.startAll", { count: snapshot.called.length })}
-                </button>
+                </TactileButton>
               )}
 
               {snapshot.in_match.length > 0 && (
-                <button
+                <TactileButton
                   type="button"
                   onClick={() =>
                     runAction(
@@ -304,17 +312,17 @@ export function DashboardPage() {
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   {t("arena.finishMatch", { count: snapshot.in_match.length })}
-                </button>
+                </TactileButton>
               )}
 
-              <button
+              <TactileButton
                 type="button"
                 onClick={() => setShowManualModal(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0B0F19] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 {t("arena.addManual")}
-              </button>
+              </TactileButton>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -344,7 +352,7 @@ export function DashboardPage() {
 
           {/* Active Match & Called Lobby */}
           <section className="grid gap-4 lg:grid-cols-2">
-            <div className="desk-panel rounded-xl p-4">
+            <TiltDepthCard maxTilt={2.5} glowColor="rgba(16, 185, 129, 0.1)" className="desk-panel rounded-xl p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   <Activity className="h-4 w-4" />
@@ -357,19 +365,21 @@ export function DashboardPage() {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {snapshot.in_match.map((entry) => (
-                    <LobbyEntryCard
-                      key={entry.id}
-                      entry={entry}
-                      onEdit={() => openEditModal(entry)}
-                      onBan={() => confirmBanEntry(entry)}
-                    />
-                  ))}
+                  <AnimatePresence initial={false}>
+                    {snapshot.in_match.map((entry) => (
+                      <LobbyEntryCard
+                        key={entry.id}
+                        entry={entry}
+                        onEdit={() => openEditModal(entry)}
+                        onBan={() => confirmBanEntry(entry)}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </div>
               )}
-            </div>
+            </TiltDepthCard>
 
-            <div className="desk-panel rounded-xl p-4">
+            <TiltDepthCard maxTilt={2.5} className="desk-panel rounded-xl p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                   <Sparkles className="h-4 w-4" />
@@ -382,72 +392,58 @@ export function DashboardPage() {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {snapshot.called.map((entry) => (
-                    <LobbyEntryCard
-                      key={entry.id}
-                      entry={entry}
-                      serverRemainingSec={afkTickMap[entry.id]}
-                      onStart={() =>
-                        runAction(
-                          () => api.startEntry(entry.id),
-                          `${entry.display_name} started`
-                        )
-                      }
-                      onHold={() =>
-                        runAction(
-                          () => api.holdEntry(entry.id),
-                          `${entry.display_name} held`
-                        )
-                      }
-                      onSkip={() => confirmSkipEntry(entry)}
-                      onEdit={() => openEditModal(entry)}
-                      onBan={() => confirmBanEntry(entry)}
-                    />
-                  ))}
+                  <AnimatePresence initial={false}>
+                    {snapshot.called.map((entry) => (
+                      <LobbyEntryCard
+                        key={entry.id}
+                        entry={entry}
+                        serverRemainingSec={afkTickMap[entry.id]}
+                        onStart={() =>
+                          runAction(
+                            () => api.startEntry(entry.id),
+                            `${entry.display_name} started`
+                          )
+                        }
+                        onHold={() =>
+                          runAction(
+                            () => api.holdEntry(entry.id),
+                            `${entry.display_name} held`
+                          )
+                        }
+                        onSkip={() => confirmSkipEntry(entry)}
+                        onEdit={() => openEditModal(entry)}
+                        onBan={() => confirmBanEntry(entry)}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </div>
               )}
-            </div>
+            </TiltDepthCard>
           </section>
 
           {/* Expandable Queue Table */}
           <section className="desk-panel rounded-xl p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("queued")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    activeTab === "queued"
-                      ? "bg-amber-500 text-slate-950"
-                      : "bg-slate-100 dark:bg-[#0B0F19] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  {t("arena.tabQueued", { count: snapshot.queued.length })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("on_hold")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    activeTab === "on_hold"
-                      ? "bg-amber-500 text-slate-950"
-                      : "bg-slate-100 dark:bg-[#0B0F19] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {t("arena.tabHold", { count: snapshot.on_hold.length })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("waiting_claim")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    activeTab === "waiting_claim"
-                      ? "bg-amber-500 text-slate-950"
-                      : "bg-slate-100 dark:bg-[#0B0F19] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {t("arena.tabClaim", { count: snapshot.waiting_claim.length })}
-                </button>
-              </div>
+              <SegmentedTabs
+                layoutId="arena-queue-tab"
+                value={activeTab}
+                onChange={setActiveTab}
+                items={[
+                  {
+                    id: "queued",
+                    label: t("arena.tabQueued", { count: snapshot.queued.length }),
+                    icon: <Users className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: "on_hold",
+                    label: t("arena.tabHold", { count: snapshot.on_hold.length }),
+                  },
+                  {
+                    id: "waiting_claim",
+                    label: t("arena.tabClaim", { count: snapshot.waiting_claim.length }),
+                  },
+                ]}
+              />
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
@@ -461,22 +457,16 @@ export function DashboardPage() {
                   />
                 </div>
 
-                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0B0F19] p-0.5 text-[11px]">
-                  {(["ALL", "VIP", "REGULAR"] as const).map((tf) => (
-                    <button
-                      key={tf}
-                      type="button"
-                      onClick={() => setTierFilter(tf)}
-                      className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                        tierFilter === tf
-                          ? "bg-amber-500 text-slate-950"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {tf === "ALL" ? t("common.all") : tf}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedTabs
+                  layoutId="arena-tier-filter"
+                  value={tierFilter}
+                  onChange={setTierFilter}
+                  items={[
+                    { id: "ALL", label: t("common.all") },
+                    { id: "VIP", label: "VIP" },
+                    { id: "REGULAR", label: "REGULAR" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -621,64 +611,74 @@ export function DashboardPage() {
                             </td>
                           </tr>
 
-                          {isExpanded && (
-                            <tr className="bg-slate-50 dark:bg-[#0B0F19]">
-                              <td colSpan={6} className="px-4 py-3.5">
-                                <div className="grid gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] p-3.5 sm:grid-cols-3">
-                                  <div>
-                                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                      {t("arena.detailGame")}
-                                    </p>
-                                    <p className="mt-1 font-mono text-xs text-slate-900 dark:text-white">
-                                      ID: {entry.game_id_snapshot || "-"}
-                                    </p>
-                                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                                      Nick: {entry.game_nickname_snapshot || "-"} · Server:{" "}
-                                      {entry.game_server_snapshot || "-"}
-                                    </p>
-                                  </div>
-                                  <div>
-                                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                      {t("arena.queueStatus")}
-                                    </p>
-                                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                                      Hold:{" "}
-                                      <strong className="text-amber-600 dark:text-amber-300">
-                                        {entry.hold_count}x
-                                      </strong>{" "}
-                                      · Priority:{" "}
-                                      <strong className="font-mono text-slate-900 dark:text-white">
-                                        {entry.priority_score}
-                                      </strong>
-                                    </p>
-                                    {entry.notes && (
-                                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                        {t("arena.notes")}: {entry.notes}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <div className="flex flex-wrap items-center justify-end gap-2">
-                                    {activeTab === "on_hold" && (
-                                      <button
-                                        type="button"
-                                        onClick={() => confirmSkipEntry(entry)}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
-                                      >
-                                        <SkipForward className="h-3.5 w-3.5" /> {t("arena.skip")}
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditModal(entry)}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
-                                    >
-                                      <Pencil className="h-3.5 w-3.5" /> {t("arena.editData")}
-                                    </button>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <tr className="bg-slate-50 dark:bg-[#0B0F19]">
+                                <td colSpan={6} className="p-0">
+                                  <motion.div
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: "auto" }}
+                                    exit={{ opacity: 0, height: 0 }}
+                                    transition={{ duration: 0.2, ease: CRISP_EASE }}
+                                    className="overflow-hidden px-4 py-3.5"
+                                  >
+                                    <div className="grid gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] p-3.5 sm:grid-cols-3">
+                                      <div>
+                                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                          {t("arena.detailGame")}
+                                        </p>
+                                        <p className="mt-1 font-mono text-xs text-slate-900 dark:text-white">
+                                          ID: {entry.game_id_snapshot || "-"}
+                                        </p>
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                                          Nick: {entry.game_nickname_snapshot || "-"} · Server:{" "}
+                                          {entry.game_server_snapshot || "-"}
+                                        </p>
+                                      </div>
+                                      <div>
+                                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                          {t("arena.queueStatus")}
+                                        </p>
+                                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                                          Hold:{" "}
+                                          <strong className="text-amber-600 dark:text-amber-300">
+                                            {entry.hold_count}x
+                                          </strong>{" "}
+                                          · Priority:{" "}
+                                          <strong className="font-mono text-slate-900 dark:text-white">
+                                            {entry.priority_score}
+                                          </strong>
+                                        </p>
+                                        {entry.notes && (
+                                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                            {t("arena.notes")}: {entry.notes}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap items-center justify-end gap-2">
+                                        {activeTab === "on_hold" && (
+                                          <button
+                                            type="button"
+                                            onClick={() => confirmSkipEntry(entry)}
+                                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                                          >
+                                            <SkipForward className="h-3.5 w-3.5" /> {t("arena.skip")}
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditModal(entry)}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" /> {t("arena.editData")}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                </td>
+                              </tr>
+                            )}
+                          </AnimatePresence>
                         </Fragment>
                       );
                     })}
@@ -837,7 +837,14 @@ function LobbyEntryCard({
   const isVip = entry.tier === "VIP";
 
   return (
-    <div className="desk-inner flex flex-col gap-2.5 rounded-lg p-3 sm:flex-row sm:items-center sm:justify-between">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: -12 }}
+      transition={TACTILE_SPRING}
+      className="desk-inner flex flex-col gap-2.5 rounded-lg p-3 sm:flex-row sm:items-center sm:justify-between"
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -937,7 +944,7 @@ function LobbyEntryCard({
           </button>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -951,8 +958,20 @@ function Modal({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121826] p-5 shadow-2xl">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.97 }}
+        transition={TACTILE_SPRING}
+        className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121826] p-5 shadow-2xl"
+      >
         <div className="mb-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
           <button
@@ -965,8 +984,8 @@ function Modal({
           </button>
         </div>
         {children}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

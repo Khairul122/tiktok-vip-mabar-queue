@@ -1,6 +1,12 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { Flag, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { DashboardShell } from "../components/DashboardShell";
+import {
+  staggerContainerVariants,
+  staggerItemVariants,
+  TactileButton,
+} from "../components/MotionPrimitives";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError } from "../lib/apiClient";
@@ -211,10 +217,19 @@ export function SessionsPage() {
 
   return (
     <DashboardShell title={t("sessions.title")} subtitle={t("sessions.subtitle")}>
-      <div className="space-y-6">
+      <motion.div
+        variants={staggerContainerVariants}
+        initial="hidden"
+        animate="visible"
+        className="space-y-6"
+      >
         <div className="grid gap-5 lg:grid-cols-2">
           {/* Buat Sesi Baru */}
-          <form onSubmit={handleCreateSession} className="desk-panel rounded-xl p-5 space-y-3">
+          <motion.form
+            variants={staggerItemVariants}
+            onSubmit={handleCreateSession}
+            className="desk-panel rounded-xl p-5 space-y-3"
+          >
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               {t("sessions.createTitle")}
             </h2>
@@ -310,17 +325,17 @@ export function SessionsPage() {
                 <option value="consecutive">{t("sessions.requeueConsecutive")}</option>
               </select>
             </div>
-            <button
+            <TactileButton
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
             >
               <Plus className="h-3.5 w-3.5" />
               {t("sessions.createBtn")}
-            </button>
-          </form>
+            </TactileButton>
+          </motion.form>
 
           {/* Kontrol & Aturan Sesi Aktif */}
-          <div className="desk-panel rounded-xl p-5 space-y-4">
+          <motion.div variants={staggerItemVariants} className="desk-panel rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t("sessions.rulesTitle")}
@@ -481,7 +496,7 @@ export function SessionsPage() {
                 </form>
               </>
             )}
-          </div>
+          </motion.div>
         </div>
 
         {/* Daftar Sesi */}
@@ -663,7 +678,7 @@ export function SessionsPage() {
             </div>
           </section>
         )}
-      </div>
+      </motion.div>
     </DashboardShell>
   );
 }

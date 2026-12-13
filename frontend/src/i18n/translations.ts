@@ -7,6 +7,7 @@ export const translations = {
     "common.save": "Simpan",
     "common.confirm": "Konfirmasi",
     "common.understood": "Mengerti",
+    "common.ok": "OK",
     "common.continue": "Ya, Lanjutkan",
     "common.processing": "Memproses...",
     "common.close": "Tutup",
@@ -45,6 +46,8 @@ export const translations = {
     "nav.logoutTitle": "Keluar dari Panel?",
     "nav.logoutDesc": "Sesi login Anda akan diakhiri pada perangkat ini.",
     "nav.logoutConfirm": "Ya, Keluar",
+    "nav.logoutSuccessTitle": "Berhasil Logout",
+    "nav.logoutSuccessDesc": "Sesi Anda telah diakhiri dengan aman. Silakan masuk kembali kapan saja.",
 
     // Live Arena (DashboardPage)
     "arena.titleFallback": "Live Arena & Antrian",
@@ -258,6 +261,11 @@ export const translations = {
     "auth.creatingAccount": "Mendaftarkan Akun...",
     "auth.haveAccount": "Sudah punya akun?",
     "auth.loginHere": "Masuk di sini",
+    "auth.loginSuccessTitle": "Berhasil Login",
+    "auth.loginSuccessDesc": "Selamat datang kembali, {name}. Klik lanjutkan untuk membuka Broadcast Desk.",
+    "auth.loginSuccessBtn": "Masuk ke Dashboard",
+    "auth.loginErrorTitle": "Gagal Login",
+    "auth.loginSlugRequired": "Slug Streamer wajib diisi untuk login sebagai Moderator.",
 
     // PublicQueuePage
     "public.loading": "Memuat antrian mabar...",
@@ -295,6 +303,7 @@ export const translations = {
     "common.save": "Save",
     "common.confirm": "Confirm",
     "common.understood": "Got it",
+    "common.ok": "OK",
     "common.continue": "Yes, Continue",
     "common.processing": "Processing...",
     "common.close": "Close",
@@ -333,6 +342,8 @@ export const translations = {
     "nav.logoutTitle": "Log out of Panel?",
     "nav.logoutDesc": "Your current session will be signed out on this device.",
     "nav.logoutConfirm": "Yes, Log Out",
+    "nav.logoutSuccessTitle": "Logged Out Successfully",
+    "nav.logoutSuccessDesc": "Your session has been signed out safely. You can sign in again anytime.",
 
     // Live Arena (DashboardPage)
     "arena.titleFallback": "Live Arena & Queue",
@@ -544,6 +555,11 @@ export const translations = {
     "auth.creatingAccount": "Creating Account...",
     "auth.haveAccount": "Already have an account?",
     "auth.loginHere": "Sign in here",
+    "auth.loginSuccessTitle": "Login Successful",
+    "auth.loginSuccessDesc": "Welcome back, {name}. Click continue to open the Broadcast Desk.",
+    "auth.loginSuccessBtn": "Go to Dashboard",
+    "auth.loginErrorTitle": "Login Failed",
+    "auth.loginSlugRequired": "Streamer Slug is required to sign in as Moderator.",
 
     // PublicQueuePage
     "public.loading": "Loading queue...",

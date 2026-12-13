@@ -1,6 +1,12 @@
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Layers } from "lucide-react";
 import { DashboardShell } from "../components/DashboardShell";
+import {
+  staggerContainerVariants,
+  staggerItemVariants,
+  TACTILE_SPRING,
+} from "../components/MotionPrimitives";
 import { TelemetryCharts } from "../components/TelemetryCharts";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -33,9 +39,19 @@ export function AnalyticsPage() {
           </Link>
         </div>
       ) : (
-        <div className="space-y-5">
+        <motion.div
+          variants={staggerContainerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-5"
+        >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="desk-panel rounded-xl p-4">
+            <motion.div
+              variants={staggerItemVariants}
+              whileHover={{ y: -2 }}
+              transition={TACTILE_SPRING}
+              className="desk-panel rounded-xl p-4"
+            >
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiInMatch")}
               </p>
@@ -45,8 +61,13 @@ export function AnalyticsPage() {
               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiPartyCap", { count: snapshot.session.party_size })}
               </p>
-            </div>
-            <div className="desk-panel rounded-xl p-4">
+            </motion.div>
+            <motion.div
+              variants={staggerItemVariants}
+              whileHover={{ y: -2 }}
+              transition={TACTILE_SPRING}
+              className="desk-panel rounded-xl p-4"
+            >
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiCalled")}
               </p>
@@ -56,8 +77,13 @@ export function AnalyticsPage() {
               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiAfkLimit", { sec: snapshot.session.afk_timeout_sec })}
               </p>
-            </div>
-            <div className="desk-panel rounded-xl p-4">
+            </motion.div>
+            <motion.div
+              variants={staggerItemVariants}
+              whileHover={{ y: -2 }}
+              transition={TACTILE_SPRING}
+              className="desk-panel rounded-xl p-4"
+            >
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiQueued")}
               </p>
@@ -68,8 +94,13 @@ export function AnalyticsPage() {
                 VIP {snapshot.queued.filter((q) => q.tier === "VIP").length} · Reg{" "}
                 {snapshot.queued.filter((q) => q.tier !== "VIP").length}
               </p>
-            </div>
-            <div className="desk-panel rounded-xl p-4">
+            </motion.div>
+            <motion.div
+              variants={staggerItemVariants}
+              whileHover={{ y: -2 }}
+              transition={TACTILE_SPRING}
+              className="desk-panel rounded-xl p-4"
+            >
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("analytics.kpiHoldClaim")}
               </p>
@@ -79,11 +110,13 @@ export function AnalyticsPage() {
               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 Hold {snapshot.on_hold.length} · Claim {snapshot.waiting_claim.length}
               </p>
-            </div>
+            </motion.div>
           </div>
 
-          <TelemetryCharts snapshot={snapshot} />
-        </div>
+          <motion.div variants={staggerItemVariants}>
+            <TelemetryCharts snapshot={snapshot} />
+          </motion.div>
+        </motion.div>
       )}
     </DashboardShell>
   );

@@ -34,6 +34,11 @@ body {
   font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
+::selection {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
 code,
 pre,
 .font-mono {

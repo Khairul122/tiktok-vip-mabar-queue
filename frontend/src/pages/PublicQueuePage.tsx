@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useParams } from "react-router-dom";
 import {
   CheckCircle2,
@@ -18,6 +18,13 @@ import {
 import { AfkCountdown } from "../components/AfkCountdown";
 import { AssetImage } from "../components/AssetImage";
 import { MessageDialog } from "../components/MessageDialog";
+import {
+  AmbientGridBackdrop,
+  CRISP_EASE,
+  SegmentedTabs,
+  TactileButton,
+  TiltDepthCard,
+} from "../components/MotionPrimitives";
 import { PreferencesToggle } from "../components/PreferencesToggle";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError } from "../lib/apiClient";
@@ -175,8 +182,9 @@ export function PublicQueuePage() {
   const activeSession = snapshot.active_session;
 
   return (
-    <div className="desk-surface min-h-screen pb-12">
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B0F19] px-4 py-3.5">
+    <div className="desk-surface relative min-h-screen pb-12 overflow-x-hidden">
+      <AmbientGridBackdrop className="h-[420px]" />
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B0F19]/95 backdrop-blur-sm px-4 py-3.5">
         <div className="mx-auto max-w-3xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#121826] text-amber-600 dark:text-amber-400">
@@ -315,8 +323,8 @@ export function PublicQueuePage() {
               )}
             </section>
 
-            {/* Claim ID Form */}
-            <section className="desk-panel rounded-xl border-amber-500/40 p-4 sm:p-5">
+            {/* Claim ID Form (VIP Spotlight with 3D tilt) */}
+            <TiltDepthCard maxTilt={2.5} className="desk-panel rounded-xl border-amber-500/40 p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300">
                   <Crown className="h-4 w-4" />
@@ -385,19 +393,19 @@ export function PublicQueuePage() {
                   placeholder={`${t("arena.fieldGameServer")} (opt)`}
                   className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
                 />
-                <button
+                <TactileButton
                   type="submit"
                   disabled={claimSubmitting}
                   className="sm:col-span-2 rounded-lg bg-amber-500 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
                 >
                   {claimSubmitting ? t("common.processing") : t("public.claimBtn")}
-                </button>
+                </TactileButton>
               </form>
-            </section>
+            </TiltDepthCard>
 
             {/* IN_MATCH & CALLED */}
             <section className="grid gap-4 sm:grid-cols-2">
-              <div className="desk-panel rounded-xl p-4">
+              <TiltDepthCard maxTilt={3} glowColor="rgba(16, 185, 129, 0.12)" className="desk-panel rounded-xl p-4">
                 <h2 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
                   <Swords className="h-4 w-4" />
                   {t("arena.inMatch", { count: snapshot.in_match.length })}
@@ -406,14 +414,16 @@ export function PublicQueuePage() {
                   <p className="text-xs text-slate-500">{t("arena.inMatchEmpty")}</p>
                 ) : (
                   <div className="space-y-2">
-                    {snapshot.in_match.map((item, i) => (
-                      <PublicRow key={i} item={item} />
-                    ))}
+                    <AnimatePresence initial={false}>
+                      {snapshot.in_match.map((item, i) => (
+                        <PublicRow key={`${item.display_name}-${i}`} item={item} />
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
-              </div>
+              </TiltDepthCard>
 
-              <div className="desk-panel rounded-xl p-4">
+              <TiltDepthCard maxTilt={3} className="desk-panel rounded-xl p-4">
                 <h2 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
                   <Sparkles className="h-4 w-4" />
                   {t("arena.called", { count: snapshot.called.length })}
@@ -422,12 +432,14 @@ export function PublicQueuePage() {
                   <p className="text-xs text-slate-500">{t("arena.calledEmpty")}</p>
                 ) : (
                   <div className="space-y-2">
-                    {snapshot.called.map((item, i) => (
-                      <PublicRow key={i} item={item} showAfk afkTickMap={afkTickMap} />
-                    ))}
+                    <AnimatePresence initial={false}>
+                      {snapshot.called.map((item, i) => (
+                        <PublicRow key={`${item.display_name}-${i}`} item={item} showAfk afkTickMap={afkTickMap} />
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
-              </div>
+              </TiltDepthCard>
             </section>
 
             {/* QUEUED */}
@@ -438,31 +450,27 @@ export function PublicQueuePage() {
                   {t("public.queueListTitle", { count: filteredQueued.length })}
                 </h2>
 
-                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0B0F19] p-0.5 text-[11px]">
-                  {(["ALL", "VIP", "REGULAR"] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setTierFilter(f)}
-                      className={`rounded-md px-2.5 py-1 font-bold transition ${
-                        tierFilter === f
-                          ? "bg-amber-500 text-slate-950"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {f === "ALL" ? t("common.all") : f}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedTabs
+                  layoutId="public-tier-filter"
+                  value={tierFilter}
+                  onChange={setTierFilter}
+                  items={[
+                    { id: "ALL", label: t("common.all") },
+                    { id: "VIP", label: "VIP" },
+                    { id: "REGULAR", label: "REGULAR" },
+                  ]}
+                />
               </div>
 
               {filteredQueued.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-500">{t("public.queueEmpty")}</p>
               ) : (
                 <div className="space-y-2">
-                  {filteredQueued.map((item) => (
-                    <PublicRow key={item.position} item={item} showPosition />
-                  ))}
+                  <AnimatePresence initial={false}>
+                    {filteredQueued.map((item) => (
+                      <PublicRow key={`${item.position}-${item.display_name}`} item={item} showPosition />
+                    ))}
+                  </AnimatePresence>
                 </div>
               )}
             </section>
@@ -503,7 +511,14 @@ function PublicRow({
   const isVip = item.tier === "VIP";
   void afkTickMap;
   return (
-    <div className="desk-inner flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-xs">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.18, ease: CRISP_EASE }}
+      className="desk-inner flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-xs"
+    >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           {showPosition && (
@@ -547,6 +562,6 @@ function PublicRow({
           </span>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

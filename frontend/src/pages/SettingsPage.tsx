@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { DashboardShell } from "../components/DashboardShell";
+import { CRISP_EASE, SegmentedTabs } from "../components/MotionPrimitives";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError, updateStoredProfile } from "../lib/apiClient";
@@ -354,55 +356,34 @@ export function SettingsPage() {
       ) : (
         <div className="space-y-5">
           {/* Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab("profile")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                activeTab === "profile"
-                  ? "bg-amber-500 text-slate-950"
-                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <UserCog className="h-4 w-4" />
-              {t("settings.tabProfile")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("integrations")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                activeTab === "integrations"
-                  ? "bg-amber-500 text-slate-950"
-                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Webhook className="h-4 w-4" />
-              {t("settings.tabIntegrations")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("moderators")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                activeTab === "moderators"
-                  ? "bg-amber-500 text-slate-950"
-                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Shield className="h-4 w-4" />
-              {t("settings.tabModerators", { count: moderators.length })}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("profanity")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                activeTab === "profanity"
-                  ? "bg-amber-500 text-slate-950"
-                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <ShieldAlert className="h-4 w-4" />
-              {t("settings.tabProfanity", { count: profanityWords.length })}
-            </button>
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+            <SegmentedTabs
+              layoutId="settings-nav-tab"
+              value={activeTab}
+              onChange={setActiveTab}
+              items={[
+                {
+                  id: "profile",
+                  label: t("settings.tabProfile"),
+                  icon: <UserCog className="h-4 w-4" />,
+                },
+                {
+                  id: "integrations",
+                  label: t("settings.tabIntegrations"),
+                  icon: <Webhook className="h-4 w-4" />,
+                },
+                {
+                  id: "moderators",
+                  label: t("settings.tabModerators", { count: moderators.length }),
+                  icon: <Shield className="h-4 w-4" />,
+                },
+                {
+                  id: "profanity",
+                  label: t("settings.tabProfanity", { count: profanityWords.length }),
+                  icon: <ShieldAlert className="h-4 w-4" />,
+                },
+              ]}
+            />
           </div>
 
           {loading ? (
@@ -410,7 +391,12 @@ export function SettingsPage() {
               {t("settings.loading")}
             </div>
           ) : (
-            <>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, ease: CRISP_EASE }}
+            >
               {/* TAB 1: PROFIL & LINK */}
               {activeTab === "profile" && profile && (
                 <div className="grid gap-5 lg:grid-cols-2">
@@ -925,7 +911,7 @@ export function SettingsPage() {
                   </div>
                 </div>
               )}
-            </>
+            </motion.div>
           )}
         </div>
       )}

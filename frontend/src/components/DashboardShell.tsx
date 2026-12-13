@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { AssetImage } from "./AssetImage";
+import { CRISP_EASE, TACTILE_SPRING, TactileButton } from "./MotionPrimitives";
 import { PreferencesToggle } from "./PreferencesToggle";
 import { useDashboard } from "../context/DashboardContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -136,15 +137,26 @@ export function DashboardShell({
                 end={item.end}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition ${
+                  `relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors ${
                     isActive
-                      ? "bg-amber-500 text-slate-950"
+                      ? "text-slate-950"
                       : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white"
                   }`
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!sidebarCollapsed && <span>{item.label}</span>}
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="sidebar-nav-active"
+                        transition={TACTILE_SPRING}
+                        className="absolute inset-0 rounded-lg bg-amber-500 shadow-xs"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && <span className="relative z-10">{item.label}</span>}
+                  </>
+                )}
               </NavLink>
             );
           })}
@@ -242,17 +254,29 @@ export function DashboardShell({
         {sidebarContent}
       </aside>
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-68 max-w-[85vw] overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1322]">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22, ease: CRISP_EASE }}
+              className="relative z-10 h-full w-68 max-w-[85vw] overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1322]"
+            >
+              {sidebarContent}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B0F19]">
@@ -328,7 +352,7 @@ export function DashboardShell({
                     <Radio className="h-3.5 w-3.5" />
                     {ingestorStatus?.status ?? "STOPPED"}
                   </span>
-                  <button
+                  <TactileButton
                     type="button"
                     disabled={ingestorBusy}
                     onClick={() => void handleToggleIngestor()}
@@ -344,7 +368,7 @@ export function DashboardShell({
                       : isIngestorActive
                         ? t("nav.disconnect")
                         : t("nav.connect")}
-                  </button>
+                  </TactileButton>
                 </div>
               )}
 

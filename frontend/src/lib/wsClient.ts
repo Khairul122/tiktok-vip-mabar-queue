@@ -11,8 +11,12 @@ export interface WsClientOptions {
 }
 
 export function buildWsUrl(path: string): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const envWsBase = (import.meta.env.VITE_WS_BASE_URL ?? "").replace(/\/+$/, "");
+  if (envWsBase) {
+    return `${envWsBase}${normalizedPath}`;
+  }
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}${normalizedPath}`;
 }
 

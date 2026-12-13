@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert, X } from "lucide-react";
 import { usePreferences } from "../context/PreferencesContext";
 
-export type MessageDialogType = "confirm" | "info" | "warning" | "danger" | "prompt";
+export type MessageDialogType = "confirm" | "info" | "success" | "warning" | "danger" | "prompt";
 
 export interface MessageDialogProps {
   open: boolean;
@@ -11,6 +11,7 @@ export interface MessageDialogProps {
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  showCancel?: boolean;
   promptLabel?: string;
   promptPlaceholder?: string;
   promptDefaultValue?: string;
@@ -27,6 +28,7 @@ export function MessageDialog({
   description,
   confirmLabel,
   cancelLabel,
+  showCancel,
   promptLabel,
   promptPlaceholder = "",
   promptDefaultValue = "",
@@ -103,22 +105,32 @@ export function MessageDialog({
     void onConfirm(type === "prompt" ? promptValue : undefined);
   }
 
+  const hasCancelButton = showCancel ?? (type !== "info" && type !== "success");
   const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
   const resolvedConfirmLabel =
     confirmLabel ??
     (type === "info"
       ? t("common.understood")
-      : type === "danger"
-        ? t("common.continue")
-        : type === "warning"
-          ? t("common.confirm")
-          : t("common.save"));
+      : type === "success"
+        ? t("common.ok")
+        : type === "danger"
+          ? hasCancelButton
+            ? t("common.continue")
+            : t("common.close")
+          : type === "warning"
+            ? t("common.confirm")
+            : t("common.save"));
 
   const theme = {
     info: {
       icon: Info,
       iconStyle: "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200",
       btn: "bg-amber-500 text-slate-950 hover:bg-amber-400",
+    },
+    success: {
+      icon: CheckCircle2,
+      iconStyle: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      btn: "bg-emerald-600 text-white hover:bg-emerald-500",
     },
     confirm: {
       icon: CheckCircle2,
@@ -204,7 +216,7 @@ export function MessageDialog({
         )}
 
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800 pt-4">
-          {type !== "info" && (
+          {hasCancelButton && (
             <button
               type="button"
               autoFocus={isDestructive}
@@ -217,7 +229,7 @@ export function MessageDialog({
           )}
           <button
             type="submit"
-            autoFocus={type === "info"}
+            autoFocus={!hasCancelButton}
             disabled={loading}
             className={`rounded-lg px-4 py-2 text-xs font-bold transition disabled:opacity-50 ${theme.btn}`}
           >

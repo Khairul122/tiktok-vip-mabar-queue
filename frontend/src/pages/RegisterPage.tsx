@@ -1,8 +1,13 @@
 import { FormEvent, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, Crown, Eye, EyeOff, Loader2, XCircle } from "lucide-react";
 import { AssetImage } from "../components/AssetImage";
+import {
+  AmbientGridBackdrop,
+  TactileButton,
+  TiltDepthCard,
+} from "../components/MotionPrimitives";
 import { PreferencesToggle } from "../components/PreferencesToggle";
 import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError, getStoredToken, saveAuthSession } from "../lib/apiClient";
@@ -106,13 +111,15 @@ export function RegisterPage() {
   const previewSlug = slug.trim().toLowerCase() || "slug-anda";
 
   return (
-    <div className="desk-surface min-h-screen flex items-center justify-center p-4">
+    <div className="desk-surface relative min-h-screen flex items-center justify-center overflow-hidden p-4">
+      <AmbientGridBackdrop />
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: langSwitching ? 0.76 : 1, y: 0 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-lg desk-panel rounded-xl p-6 sm:p-7"
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 w-full max-w-lg"
       >
+        <TiltDepthCard maxTilt={2.5} className="desk-panel rounded-xl p-6 sm:p-7 shadow-lg dark:shadow-black/30">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#0B0F19] text-amber-600 dark:text-amber-400">
@@ -270,19 +277,27 @@ export function RegisterPage() {
             </div>
           </div>
 
-          {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
-              {error}
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+              >
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <button
+          <TactileButton
             type="submit"
             disabled={loading || checkingSlug || (slugStatus !== null && !slugStatus.available)}
             className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
           >
             {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
-          </button>
+          </TactileButton>
         </form>
 
         <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -291,6 +306,7 @@ export function RegisterPage() {
             {t("auth.loginHere")}
           </Link>
         </p>
+        </TiltDepthCard>
       </motion.div>
     </div>
   );

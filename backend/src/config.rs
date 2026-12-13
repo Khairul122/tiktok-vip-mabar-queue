@@ -5,12 +5,22 @@ use std::env;
 pub struct AppConfig {
     pub database_url: String,
     pub bind_addr: String,
+    pub https_bind_addr: String,
+    pub tls_cert_path: Option<String>,
+    pub tls_key_path: Option<String>,
     pub ingest_hmac_secret: String,
     pub session_secret: String,
     pub master_encryption_key: [u8; 32],
     pub ingestor_control_url: String,
     pub allowed_origins: Vec<String>,
     pub seed_demo_account: bool,
+}
+
+fn optional_env(key: &str) -> Option<String> {
+    env::var(key)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 impl AppConfig {
@@ -21,6 +31,10 @@ impl AppConfig {
             .unwrap_or_else(|_| "sqlite://data/mabar_queue.db?mode=rwc".to_string());
         let bind_addr =
             env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_string());
+        let https_bind_addr =
+            optional_env("HTTPS_BIND_ADDR").unwrap_or_else(|| "127.0.0.1:8443".to_string());
+        let tls_cert_path = optional_env("TLS_CERT_PATH");
+        let tls_key_path = optional_env("TLS_KEY_PATH");
         let ingest_hmac_secret = env::var("INGEST_HMAC_SECRET")
             .unwrap_or_else(|_| "dev-internal-ingest-secret-change-me".to_string());
         let session_secret = env::var("JWT_OR_SESSION_SECRET")
@@ -37,7 +51,10 @@ impl AppConfig {
             .to_string();
 
         let allowed_origins = env::var("ALLOWED_ORIGINS")
-            .unwrap_or_else(|_| "http://localhost:5173,http://127.0.0.1:5173".to_string())
+            .unwrap_or_else(|_| {
+                "http://localhost:5173,http://127.0.0.1:5173,https://localhost:5173,https://127.0.0.1:5173"
+                    .to_string()
+            })
             .split(',')
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
@@ -50,6 +67,9 @@ impl AppConfig {
         Self {
             database_url,
             bind_addr,
+            https_bind_addr,
+            tls_cert_path,
+            tls_key_path,
             ingest_hmac_secret,
             session_secret,
             master_encryption_key,
