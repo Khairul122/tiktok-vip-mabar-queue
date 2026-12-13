@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { Crown, Gamepad2, Sparkles, Users } from "lucide-react";
+import { Crown, Gamepad2, Radio, Sparkles, Swords, Users } from "lucide-react";
 import { AfkCountdown } from "../components/AfkCountdown";
+import { AssetImage } from "../components/AssetImage";
+import { usePreferences } from "../context/PreferencesContext";
 import { WsClient, type WsConnectionStatus } from "../lib/wsClient";
 import type {
   AfkTickPayload,
@@ -11,6 +13,7 @@ import type {
 } from "../types/api";
 
 export function OverlayPage() {
+  const { t } = usePreferences();
   const { overlayToken = "" } = useParams<{ overlayToken: string }>();
   const [searchParams] = useSearchParams();
   const isCompact = searchParams.get("compact") === "1";
@@ -82,27 +85,32 @@ export function OverlayPage() {
         isCompact ? "p-3" : "p-6"
       }`}
     >
-      {/* VIP Joined Toast Alert */}
+      {/* VIP Joined Esports HUD Toast */}
       {vipAlert && (
         <div
-          className={`fixed top-5 left-1/2 -translate-x-1/2 z-50 rounded-2xl border-2 border-amber-400/80 bg-slate-950/90 px-6 py-4 shadow-[0_0_30px_rgba(245,158,11,0.35)] backdrop-blur-md transition-all ${
-            isCompact ? "max-w-sm px-4 py-3" : "min-w-[420px]"
+          className={`animate-vip-slide fixed top-5 left-1/2 z-50 rounded-2xl border-2 border-amber-400/80 bg-[#0B0F19]/95 px-6 py-4 shadow-[0_0_40px_rgba(245,158,11,0.4)] backdrop-blur-md ${
+            isCompact ? "max-w-sm px-4 py-3" : "min-w-[430px]"
           }`}
         >
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
-              <Crown className="h-5 w-5" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg">
+              <AssetImage
+                src="/assets/vip-badge.png"
+                alt="VIP Badge"
+                className="h-full w-full object-cover"
+                fallback={<Crown className="h-6 w-6" />}
+              />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                VIP Mabar Bergabung!
+              <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-400">
+                {t("overlay.vipJoined")}
               </p>
               <p className="truncate text-base font-extrabold text-white">
                 {vipAlert.display_name} · {vipAlert.package_label} ({vipAlert.matches_total} Match)
               </p>
               {vipAlert.status === "WAITING_CLAIM" && vipAlert.claim_code && (
-                <p className="mt-0.5 text-xs font-medium text-amber-200">
-                  Ketik !id &lt;ID_Game&gt; &lt;Nick&gt; atau pakai kode klaim: {vipAlert.claim_code}
+                <p className="mt-0.5 font-mono text-xs font-semibold text-cyan-300">
+                  Ketik !id &lt;ID_Game&gt; &lt;Nick&gt; atau kode: {vipAlert.claim_code}
                 </p>
               )}
             </div>
@@ -110,73 +118,94 @@ export function OverlayPage() {
         </div>
       )}
 
-      {/* Overlay Widget */}
+      {/* Esports HUD Widget */}
       <div
-        className={`rounded-2xl border border-white/15 bg-slate-950/80 backdrop-blur-md shadow-2xl ${
+        className={`relative overflow-hidden rounded-2xl border border-white/15 bg-[#0B0F19]/88 backdrop-blur-md shadow-[0_18px_45px_rgba(0,0,0,0.7)] ${
           isCompact ? "w-[340px] p-3.5 space-y-3" : "w-[440px] p-5 space-y-4"
         }`}
       >
+        {/* Top neon accent bar */}
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 via-cyan-400 to-pink-500" />
+
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Gamepad2 className="h-4 w-4 text-amber-400 shrink-0" />
+          <div className="min-w-0 flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-amber-500/35 bg-amber-500/15 text-amber-400">
+              <AssetImage
+                src="/assets/brand-logo.png"
+                alt="Logo"
+                className="h-full w-full object-cover"
+                fallback={<Gamepad2 className="h-4 w-4" />}
+              />
+            </div>
+            <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold tracking-wide text-white">
                 {snapshot?.session.title ??
                   (standbyName ? `${standbyName} · Standby` : "Antrian Mabar VIP")}
               </h1>
+              {snapshot && (
+                <p className="text-[11px] font-medium text-slate-300">
+                  {snapshot.session.game_name} ·{" "}
+                  <span
+                    className={
+                      snapshot.session.regular_queue_open === 1
+                        ? "text-emerald-300 font-bold"
+                        : "text-rose-300 font-bold"
+                    }
+                  >
+                    {snapshot.session.regular_queue_open === 1 ? t("common.open") : t("common.closed")}
+                  </span>
+                </p>
+              )}
             </div>
-            {snapshot && (
-              <p className="text-[11px] text-slate-300">
-                {snapshot.session.game_name} · Reguler{" "}
-                {snapshot.session.regular_queue_open === 1 ? "BUKA" : "TUTUP"}
-              </p>
-            )}
           </div>
+
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
               wsStatus === "connected"
-                ? "bg-emerald-500/25 text-emerald-300"
-                : "bg-rose-500/25 text-rose-300"
+                ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
+                : "border-rose-500/40 bg-rose-500/20 text-rose-300"
             }`}
           >
+            <Radio className="h-2.5 w-2.5" />
             {wsStatus === "connected" ? "LIVE" : wsStatus}
           </span>
         </div>
 
         {/* IN_MATCH */}
         <div>
-          <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-            Sedang Main ({snapshot?.in_match.length ?? 0})
+          <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
+            <Swords className="h-3.5 w-3.5" />
+            {t("overlay.sedangMain", { count: snapshot?.in_match.length ?? 0 })}
           </h2>
           {!snapshot || snapshot.in_match.length === 0 ? (
-            <p className="rounded-lg bg-white/5 px-3 py-2 text-xs text-slate-400">
-              Menunggu match dimulai...
+            <p className="rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-xs text-slate-400">
+              {t("overlay.waitingMatch")}
             </p>
           ) : (
             <div className="space-y-1.5">
               {snapshot.in_match.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
                         item.tier === "VIP"
-                          ? "bg-amber-400 text-slate-950"
+                          ? "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
                           : "bg-slate-700 text-slate-200"
                       }`}
                     >
                       {item.tier}
                     </span>
-                    <span className="truncate font-semibold text-white">
+                    <span className="truncate font-bold text-white">
                       {item.game_nickname_snapshot || item.display_name}
                     </span>
                   </div>
                   {item.matches_remaining !== null && (
-                    <span className="text-[11px] font-mono text-emerald-300 shrink-0">
-                      Sisa {item.matches_remaining}
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-emerald-300">
+                      {t("overlay.remaining", { count: item.matches_remaining })}
                     </span>
                   )}
                 </div>
@@ -188,31 +217,31 @@ export function OverlayPage() {
         {/* CALLED */}
         {snapshot && snapshot.called.length > 0 && (
           <div>
-            <h2 className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+            <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
               <Sparkles className="h-3.5 w-3.5" />
-              Dipanggil Masuk Lobby ({snapshot.called.length})
+              {t("overlay.calledLobby", { count: snapshot.called.length })}
             </h2>
             <div className="space-y-1.5">
               {snapshot.called.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
                           item.tier === "VIP"
-                            ? "bg-amber-400 text-slate-950"
+                            ? "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
                             : "bg-slate-700 text-slate-200"
                         }`}
                       >
                         {item.tier}
                       </span>
-                      <span className="truncate font-bold text-white">{item.display_name}</span>
+                      <span className="truncate font-extrabold text-white">{item.display_name}</span>
                     </div>
                     {!isCompact && item.game_id_snapshot && (
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-amber-100/80">
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-amber-100/85">
                         ID: {item.game_id_snapshot}
                       </p>
                     )}
@@ -230,41 +259,41 @@ export function OverlayPage() {
         {/* UP NEXT */}
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <h2 className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-sky-300">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">
               <Users className="h-3.5 w-3.5" />
-              Berikutnya (Up Next)
+              {t("overlay.upNext")}
             </h2>
-            <span className="text-[11px] text-slate-400">
-              Total antri: {snapshot?.queued.length ?? 0}
+            <span className="font-mono text-[11px] text-slate-400">
+              {t("overlay.totalQueue", { count: snapshot?.queued.length ?? 0 })}
             </span>
           </div>
 
           {upNext.length === 0 ? (
-            <p className="rounded-lg bg-white/5 px-3 py-2 text-xs text-slate-400">
-              Antrian berikutnya kosong.
+            <p className="rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-xs text-slate-400">
+              {t("overlay.upNextEmpty")}
             </p>
           ) : (
             <div className="space-y-1">
               {upNext.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 px-3 py-1.5 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[11px] text-slate-400">#{idx + 1}</span>
+                    <span className="font-mono text-[11px] font-bold text-slate-400">#{idx + 1}</span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
                         item.tier === "VIP"
-                          ? "bg-amber-400/90 text-slate-950"
+                          ? "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950"
                           : "bg-slate-700 text-slate-200"
                       }`}
                     >
                       {item.tier}
                     </span>
-                    <span className="truncate font-medium text-white">{item.display_name}</span>
+                    <span className="truncate font-semibold text-white">{item.display_name}</span>
                   </div>
                   {item.matches_remaining !== null && item.matches_remaining > 1 && (
-                    <span className="text-[11px] text-amber-300 shrink-0">
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-amber-300">
                       {item.matches_remaining}x
                     </span>
                   )}

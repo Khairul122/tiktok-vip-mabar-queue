@@ -1,11 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, Crown, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Crown, Eye, EyeOff, Loader2, XCircle } from "lucide-react";
+import { AssetImage } from "../components/AssetImage";
+import { PreferencesToggle } from "../components/PreferencesToggle";
+import { usePreferences } from "../context/PreferencesContext";
 import { api, ApiError, getStoredToken, saveAuthSession } from "../lib/apiClient";
 import type { CheckSlugResponse } from "../types/api";
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { t, langSwitching } = usePreferences();
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -14,6 +18,7 @@ export function RegisterPage() {
   const [tiktokHandle, setTiktokHandle] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [slugStatus, setSlugStatus] = useState<CheckSlugResponse | null>(null);
   const [checkingSlug, setCheckingSlug] = useState(false);
@@ -100,25 +105,39 @@ export function RegisterPage() {
   const previewSlug = slug.trim().toLowerCase() || "slug-anda";
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900/90 p-7 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
-            <Crown className="h-6 w-6" />
+    <div className="desk-surface min-h-screen flex items-center justify-center p-4">
+      <div
+        className={`w-full max-w-lg desk-panel rounded-xl p-6 sm:p-7 page-enter ${
+          langSwitching ? "lang-switch-fade" : ""
+        }`}
+      >
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#0B0F19] text-amber-600 dark:text-amber-400">
+              <AssetImage
+                src="/assets/brand-logo.png"
+                alt="Mabar VIP Logo"
+                className="h-full w-full object-cover"
+                fallback={<Crown className="h-5 w-5" />}
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold text-slate-900 dark:text-white">
+                {t("auth.registerTitle")}
+              </h1>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                {t("auth.registerSubtitle")}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-white">Daftar Akun Streamer</h1>
-            <p className="text-xs text-slate-400">
-              Dapatkan URL antrian permanen & kontrol multi-room TikTok Live
-            </p>
-          </div>
+          <PreferencesToggle />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Username Login
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t("auth.usernameLogin")}
               </label>
               <input
                 type="text"
@@ -126,14 +145,14 @@ export function RegisterPage() {
                 onChange={(e) => handleUsernameChange(e.target.value)}
                 required
                 placeholder="budi_gaming"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
               />
-              <p className="mt-1 text-[11px] text-slate-500">3-32 karakter: a-z, 0-9, _</p>
+              <p className="mt-1 text-[11px] text-slate-500">3-32: a-z, 0-9, _</p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Nama Tampilan
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t("auth.displayName")}
               </label>
               <input
                 type="text"
@@ -141,14 +160,14 @@ export function RegisterPage() {
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
                 placeholder="Budi Gaming"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Slug URL Antrian Permanen
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t("auth.permanentSlug")}
             </label>
             <div className="relative">
               <input
@@ -160,33 +179,42 @@ export function RegisterPage() {
                 }}
                 required
                 placeholder="budi-gaming"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-3 pr-9 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] pl-3.5 pr-10 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
                 {checkingSlug ? (
                   <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
                 ) : slugStatus?.available ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 ) : slugStatus && !slugStatus.available ? (
-                  <XCircle className="h-4 w-4 text-rose-400" />
+                  <XCircle className="h-4 w-4 text-rose-500" />
                 ) : null}
               </div>
             </div>
             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="font-mono text-slate-400">
-                Preview: <span className="text-amber-300">{origin}/q/{previewSlug}</span>
+              <span className="font-mono text-slate-500 dark:text-slate-400">
+                Preview:{" "}
+                <span className="text-amber-600 dark:text-amber-300">
+                  {origin}/q/{previewSlug}
+                </span>
               </span>
               {slugStatus && (
-                <span className={slugStatus.available ? "text-emerald-400" : "text-rose-400"}>
-                  {slugStatus.available ? "Slug tersedia" : slugStatus.reason}
+                <span
+                  className={
+                    slugStatus.available
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }
+                >
+                  {slugStatus.available ? "OK" : slugStatus.reason}
                 </span>
               )}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Handle Akun TikTok
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t("auth.tiktokHandle")}
             </label>
             <input
               type="text"
@@ -194,42 +222,54 @@ export function RegisterPage() {
               onChange={(e) => setTiktokHandle(e.target.value)}
               required
               placeholder="@budigaming"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-                placeholder="Min. 8 karakter"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-              />
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t("auth.password")}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  placeholder="Min. 8"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] pl-3.5 pr-9 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label="Toggle password"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Konfirmasi Password
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t("auth.confirmPassword")}
               </label>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 minLength={8}
-                placeholder="Ulangi password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                placeholder="••••••••"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
               />
             </div>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
@@ -237,16 +277,16 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={loading || checkingSlug || (slugStatus !== null && !slugStatus.available)}
-            className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+            className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
           >
-            {loading ? "Mendaftarkan Akun..." : "Buat Akun Streamer"}
+            {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-400">
-          Sudah punya akun?{" "}
-          <Link to="/login" className="font-semibold text-amber-400 hover:text-amber-300">
-            Masuk di sini
+        <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+          {t("auth.haveAccount")}{" "}
+          <Link to="/login" className="font-bold text-amber-600 dark:text-amber-400 hover:underline">
+            {t("auth.loginHere")}
           </Link>
         </p>
       </div>

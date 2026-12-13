@@ -1,11 +1,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   CheckCircle2,
   Copy,
   KeyRound,
-  LogOut,
   Plus,
   RefreshCw,
   Shield,
@@ -15,20 +13,15 @@ import {
   Webhook,
   XCircle,
 } from "lucide-react";
-import {
-  api,
-  ApiError,
-  clearAuthSession,
-  getStoredProfile,
-  getStoredToken,
-  updateStoredProfile,
-} from "../lib/apiClient";
+import { DashboardShell } from "../components/DashboardShell";
+import { useDashboard } from "../context/DashboardContext";
+import { usePreferences } from "../context/PreferencesContext";
+import { api, ApiError, updateStoredProfile } from "../lib/apiClient";
 import type {
   CheckSlugResponse,
   IntegrationsResponse,
   ModeratorView,
   ProfanityWord,
-  RawIngestionEventView,
   StreamerProfile,
 } from "../types/api";
 
@@ -36,11 +29,10 @@ type SettingsTab = "profile" | "integrations" | "moderators" | "profanity";
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const [storedProfile, setStoredProfile] = useState(() => getStoredProfile());
+  const { isStreamer, setProfile: setContextProfile, showToast, openConfirm } = useDashboard();
+  const { t } = usePreferences();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
-
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   const [profile, setProfile] = useState<StreamerProfile | null>(null);
   const [displayName, setDisplayName] = useState("");
@@ -54,8 +46,6 @@ export function SettingsPage() {
   const [saweriaKey, setSaweriaKey] = useState("");
   const [tikfinitySecret, setTikfinitySecret] = useState("");
   const [sociabuzzToken, setSociabuzzToken] = useState("");
-  const [logs, setLogs] = useState<RawIngestionEventView[]>([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
 
   const [moderators, setModerators] = useState<ModeratorView[]>([]);
   const [newModUsername, setNewModUsername] = useState("");
@@ -69,11 +59,6 @@ export function SettingsPage() {
   const [newIsRegex, setNewIsRegex] = useState(false);
   const [newAction, setNewAction] = useState<"MASK" | "BLOCK">("MASK");
 
-  function notify(kind: "ok" | "err", text: string) {
-    setToast({ kind, text });
-    window.setTimeout(() => setToast(null), 4000);
-  }
-
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
@@ -83,12 +68,11 @@ export function SettingsPage() {
         return;
       }
 
-      const [prof, integ, mods, words, ingestLogs] = await Promise.all([
+      const [prof, integ, mods, words] = await Promise.all([
         api.getStreamerProfile(),
         api.getIntegrations(),
         api.listModerators(),
         api.listProfanityWords(),
-        api.listIngestionLogs(),
       ]);
 
       setProfile(prof);
@@ -100,37 +84,33 @@ export function SettingsPage() {
         display_name: prof.display_name,
         overlay_token: prof.overlay_token,
       });
-      setStoredProfile(getStoredProfile());
+      setContextProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              streamer_slug: prof.slug,
+              display_name: prof.display_name,
+              overlay_token: prof.overlay_token,
+            }
+          : prev
+      );
 
       setIntegrations(integ);
       setTiktokEnabled(integ.tiktok_ingestor_enabled);
       setEulerOverride(integ.tiktok_euler_override);
       setModerators(mods);
       setProfanityWords(words);
-      setLogs(ingestLogs);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearAuthSession();
-        navigate("/login", { replace: true });
-        return;
-      }
-      notify("err", err instanceof ApiError ? err.message : "Gagal memuat pengaturan");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to load settings");
     } finally {
       setLoading(false);
     }
-  }, [navigate]);
+  }, [navigate, setContextProfile, showToast]);
 
   useEffect(() => {
-    if (!getStoredToken()) {
-      navigate("/login", { replace: true });
-      return;
-    }
-    if (storedProfile && storedProfile.role !== "STREAMER") {
-      navigate("/dashboard", { replace: true });
-      return;
-    }
+    if (!isStreamer) return;
     void loadAll();
-  }, [loadAll, navigate, storedProfile]);
+  }, [isStreamer, loadAll]);
 
   useEffect(() => {
     if (!profile) return;
@@ -167,32 +147,48 @@ export function SettingsPage() {
         display_name: updated.display_name,
         overlay_token: updated.overlay_token,
       });
-      notify("ok", "Profil streamer berhasil diperbarui.");
+      showToast("ok", "Streamer profile updated.");
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menyimpan profil");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to save profile");
     }
   }
 
-  async function handleRotateOverlay() {
-    try {
-      const res = await api.rotateOverlayToken();
-      setProfile((prev) => (prev ? { ...prev, overlay_token: res.overlay_token } : prev));
-      updateStoredProfile({ overlay_token: res.overlay_token });
-      notify("ok", "Overlay token berhasil dirotasi. Perbarui URL di OBS Anda.");
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal merotasi overlay token");
-    }
+  function confirmRotateOverlay() {
+    openConfirm({
+      type: "warning",
+      title: t("settings.rotateOverlayTitle"),
+      description: t("settings.rotateOverlayDesc"),
+      confirmLabel: t("settings.rotate"),
+      action: async () => {
+        try {
+          const res = await api.rotateOverlayToken();
+          setProfile((prev) => (prev ? { ...prev, overlay_token: res.overlay_token } : prev));
+          updateStoredProfile({ overlay_token: res.overlay_token });
+          showToast("ok", "Overlay token rotated.");
+        } catch (err) {
+          showToast("err", err instanceof ApiError ? err.message : "Failed to rotate token");
+        }
+      },
+    });
   }
 
-  async function handleRotateWebhook() {
-    try {
-      const res = await api.rotateWebhookKey();
-      setProfile((prev) => (prev ? { ...prev, webhook_key: res.webhook_key } : prev));
-      setIntegrations((prev) => (prev ? { ...prev, webhook_key: res.webhook_key } : prev));
-      notify("ok", "Webhook key berhasil dirotasi. Perbarui URL di Saweria/TikFinity/SociaBuzz.");
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal merotasi webhook key");
-    }
+  function confirmRotateWebhook() {
+    openConfirm({
+      type: "warning",
+      title: t("settings.rotateWebhookTitle"),
+      description: t("settings.rotateWebhookDesc"),
+      confirmLabel: t("settings.rotateKey"),
+      action: async () => {
+        try {
+          const res = await api.rotateWebhookKey();
+          setProfile((prev) => (prev ? { ...prev, webhook_key: res.webhook_key } : prev));
+          setIntegrations((prev) => (prev ? { ...prev, webhook_key: res.webhook_key } : prev));
+          showToast("ok", "Webhook key rotated.");
+        } catch (err) {
+          showToast("err", err instanceof ApiError ? err.message : "Failed to rotate key");
+        }
+      },
+    });
   }
 
   async function handleSaveIntegrations(e: FormEvent) {
@@ -217,32 +213,31 @@ export function SettingsPage() {
       setSaweriaKey("");
       setTikfinitySecret("");
       setSociabuzzToken("");
-      notify("ok", "Pengaturan integrasi tersimpan (terenkripsi AES-256-GCM).");
+      showToast("ok", "Integrations saved (AES-256-GCM).");
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menyimpan integrasi");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to save integrations");
     }
   }
 
-  async function handleClearSecret(field: "saweria_stream_key" | "tikfinity_secret" | "sociabuzz_token") {
-    try {
-      const updated = await api.updateIntegrations({ [field]: "" });
-      setIntegrations(updated);
-      notify("ok", "Kredensial webhook dihapus.");
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menghapus kredensial");
-    }
-  }
-
-  async function handleRefreshLogs() {
-    setLoadingLogs(true);
-    try {
-      const list = await api.listIngestionLogs();
-      setLogs(list);
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal memuat log");
-    } finally {
-      setLoadingLogs(false);
-    }
+  function confirmClearSecret(
+    field: "saweria_stream_key" | "tikfinity_secret" | "sociabuzz_token",
+    label: string
+  ) {
+    openConfirm({
+      type: "danger",
+      title: `Remove ${label} credentials?`,
+      description: `Webhooks from ${label} will not be verified until you re-enter credentials.`,
+      confirmLabel: t("common.delete"),
+      action: async () => {
+        try {
+          const updated = await api.updateIntegrations({ [field]: "" });
+          setIntegrations(updated);
+          showToast("ok", `${label} credentials removed.`);
+        } catch (err) {
+          showToast("err", err instanceof ApiError ? err.message : "Failed to clear credentials");
+        }
+      },
+    });
   }
 
   async function handleCreateModerator(e: FormEvent) {
@@ -257,9 +252,9 @@ export function SettingsPage() {
       setNewModUsername("");
       setNewModName("");
       setNewModPassword("");
-      notify("ok", `Moderator ${mod.username} berhasil ditambahkan.`);
+      showToast("ok", `Moderator ${mod.username} added.`);
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menambah moderator");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to add moderator");
     }
   }
 
@@ -267,12 +262,9 @@ export function SettingsPage() {
     try {
       const updated = await api.updateModerator(mod.id, { is_active: mod.is_active === 0 });
       setModerators((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-      notify(
-        "ok",
-        `Moderator ${updated.username} ${updated.is_active === 1 ? "diaktifkan" : "dinonaktifkan"}.`
-      );
+      showToast("ok", `Moderator ${updated.username} updated.`);
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal mengubah status moderator");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to update moderator");
     }
   }
 
@@ -286,20 +278,28 @@ export function SettingsPage() {
       setModerators((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
       setResetModTarget(null);
       setResetModPassword("");
-      notify("ok", `Password moderator ${updated.username} direset.`);
+      showToast("ok", `Password for ${updated.username} reset.`);
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal mereset password moderator");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to reset password");
     }
   }
 
-  async function handleDeleteModerator(mod: ModeratorView) {
-    try {
-      await api.deleteModerator(mod.id);
-      setModerators((prev) => prev.filter((m) => m.id !== mod.id));
-      notify("ok", `Moderator ${mod.username} dihapus.`);
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menghapus moderator");
-    }
+  function confirmDeleteModerator(mod: ModeratorView) {
+    openConfirm({
+      type: "danger",
+      title: `Delete Moderator @${mod.username}?`,
+      description: "This moderator account will permanently lose access.",
+      confirmLabel: t("common.delete"),
+      action: async () => {
+        try {
+          await api.deleteModerator(mod.id);
+          setModerators((prev) => prev.filter((m) => m.id !== mod.id));
+          showToast("ok", `Moderator ${mod.username} deleted.`);
+        } catch (err) {
+          showToast("err", err instanceof ApiError ? err.message : "Failed to delete moderator");
+        }
+      },
+    });
   }
 
   async function handleAddProfanity(e: FormEvent) {
@@ -313,298 +313,269 @@ export function SettingsPage() {
       setProfanityWords((prev) => [word, ...prev]);
       setNewPattern("");
       setNewIsRegex(false);
-      notify("ok", "Kata filter ditambahkan.");
+      showToast("ok", "Filter added.");
     } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menambah kata filter");
+      showToast("err", err instanceof ApiError ? err.message : "Failed to add filter");
     }
   }
 
-  async function handleDeleteProfanity(id: string) {
-    try {
-      await api.deleteProfanityWord(id);
-      setProfanityWords((prev) => prev.filter((w) => w.id !== id));
-      notify("ok", "Kata filter dihapus.");
-    } catch (err) {
-      notify("err", err instanceof ApiError ? err.message : "Gagal menghapus kata filter");
-    }
+  function confirmDeleteProfanity(w: ProfanityWord) {
+    openConfirm({
+      type: "danger",
+      title: "Delete Word Filter?",
+      description: `Pattern "${w.pattern}" will no longer be masked or blocked.`,
+      confirmLabel: t("common.delete"),
+      action: async () => {
+        try {
+          await api.deleteProfanityWord(w.id);
+          setProfanityWords((prev) => prev.filter((item) => item.id !== w.id));
+          showToast("ok", "Filter deleted.");
+        } catch (err) {
+          showToast("err", err instanceof ApiError ? err.message : "Failed to delete filter");
+        }
+      },
+    });
   }
 
   function copyText(text: string, label: string) {
-    navigator.clipboard.writeText(text);
-    notify("ok", `${label} disalin ke clipboard.`);
-  }
-
-  async function handleLogout() {
-    try {
-      await api.logout();
-    } catch {
-      // Abaikan jika token sudah expired
-    }
-    clearAuthSession();
-    navigate("/login", { replace: true });
+    void navigator.clipboard.writeText(text);
+    showToast("ok", t("common.copied", { label }));
   }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const webhookKey = profile?.webhook_key ?? integrations?.webhook_key ?? "";
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium hover:bg-slate-700"
+    <DashboardShell title={t("settings.title")} subtitle={t("settings.subtitle")}>
+      {!isStreamer ? (
+        <div className="desk-panel rounded-xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          {t("settings.streamerOnly")}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Tabs */}
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeTab === "profile"
+                  ? "bg-amber-500 text-slate-950"
+                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Kembali ke Dashboard
-            </Link>
-            <div>
-              <h1 className="text-sm font-bold text-white sm:text-base">
-                Pengaturan Streamer
-              </h1>
-              <p className="text-[11px] text-slate-400">
-                {profile?.display_name ?? storedProfile?.display_name} (@
-                {profile?.username ?? storedProfile?.username})
-              </p>
+              <UserCog className="h-4 w-4" />
+              {t("settings.tabProfile")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("integrations")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeTab === "integrations"
+                  ? "bg-amber-500 text-slate-950"
+                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Webhook className="h-4 w-4" />
+              {t("settings.tabIntegrations")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("moderators")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeTab === "moderators"
+                  ? "bg-amber-500 text-slate-950"
+                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Shield className="h-4 w-4" />
+              {t("settings.tabModerators", { count: moderators.length })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("profanity")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeTab === "profanity"
+                  ? "bg-amber-500 text-slate-950"
+                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <ShieldAlert className="h-4 w-4" />
+              {t("settings.tabProfanity", { count: profanityWords.length })}
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="desk-panel rounded-xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              {t("settings.loading")}
             </div>
-          </div>
-
-          <button
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Keluar
-          </button>
-        </div>
-      </header>
-
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
-          <div
-            className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-xl ${
-              toast.kind === "err"
-                ? "border-rose-500/50 bg-rose-950/90 text-rose-200"
-                : "border-emerald-500/50 bg-emerald-950/90 text-emerald-200"
-            }`}
-          >
-            {toast.text}
-          </div>
-        </div>
-      )}
-
-      <main className="mx-auto max-w-6xl p-4 space-y-5">
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
-          <button
-            onClick={() => setActiveTab("profile")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === "profile"
-                ? "bg-amber-500 text-slate-950"
-                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            <UserCog className="h-4 w-4" />
-            Profil & Link
-          </button>
-          <button
-            onClick={() => setActiveTab("integrations")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === "integrations"
-                ? "bg-amber-500 text-slate-950"
-                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            <Webhook className="h-4 w-4" />
-            Integrasi Webhook & TikTok
-          </button>
-          <button
-            onClick={() => setActiveTab("moderators")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === "moderators"
-                ? "bg-amber-500 text-slate-950"
-                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            <Shield className="h-4 w-4" />
-            Moderator ({moderators.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("profanity")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === "profanity"
-                ? "bg-amber-500 text-slate-950"
-                : "border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            <ShieldAlert className="h-4 w-4" />
-            Profanity Words ({profanityWords.length})
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-sm text-slate-400">
-            Memuat pengaturan streamer...
-          </div>
-        ) : (
-          <>
-            {/* TAB 1: PROFIL & LINK */}
-            {activeTab === "profile" && profile && (
-              <div className="grid gap-5 lg:grid-cols-2">
-                <form
-                  onSubmit={handleSaveProfile}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
-                >
-                  <h2 className="text-sm font-bold text-white">Identitas Streamer</h2>
-
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Display Name</label>
-                    <input
-                      type="text"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      required
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Slug URL Publik (/q/slug)
-                    </label>
-                    <input
-                      type="text"
-                      value={slug}
-                      onChange={(e) => setSlug(e.target.value.toLowerCase())}
-                      required
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                    />
-                    {slugCheck && (
-                      <p
-                        className={`mt-1 flex items-center gap-1 text-[11px] ${
-                          slugCheck.available ? "text-emerald-400" : "text-rose-400"
-                        }`}
-                      >
-                        {slugCheck.available ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5" />
-                        )}
-                        {slugCheck.available ? "Slug tersedia" : slugCheck.reason}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Handle TikTok (@tiktok_unique_id)
-                    </label>
-                    <input
-                      type="text"
-                      value={tiktokHandle}
-                      onChange={(e) => setTiktokHandle(e.target.value)}
-                      required
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                    />
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Jika diubah saat ingestor aktif, room worker TikTok otomatis restart ke handle baru.
-                    </p>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={slugCheck !== null && !slugCheck.available}
-                    className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+          ) : (
+            <>
+              {/* TAB 1: PROFIL & LINK */}
+              {activeTab === "profile" && profile && (
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="desk-panel rounded-xl p-5 space-y-4"
                   >
-                    Simpan Profil
-                  </button>
-                </form>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.identityTitle")}
+                    </h2>
 
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-                  <h2 className="text-sm font-bold text-white">URL Permanen & Keamanan Token</h2>
-
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-300">
-                        URL Antrian Penonton (Bio TikTok)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => copyText(`${origin}/q/${profile.slug}`, "URL Publik")}
-                        className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
-                      >
-                        <Copy className="h-3 w-3" /> Salin
-                      </button>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        {t("auth.displayName")}
+                      </label>
+                      <input
+                        type="text"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        required
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                      />
                     </div>
-                    <p className="break-all font-mono text-xs text-amber-300">
-                      {origin}/q/{profile.slug}
-                    </p>
-                  </div>
 
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-300">
-                        URL OBS Browser Source
-                      </span>
-                      <div className="flex items-center gap-1.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        Slug (/q/slug)
+                      </label>
+                      <input
+                        type="text"
+                        value={slug}
+                        onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                        required
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                      />
+                      {slugCheck && (
+                        <p
+                          className={`mt-1 flex items-center gap-1 text-[11px] ${
+                            slugCheck.available
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {slugCheck.available ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5" />
+                          )}
+                          {slugCheck.available ? "OK" : slugCheck.reason}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        TikTok Handle (@tiktok_unique_id)
+                      </label>
+                      <input
+                        type="text"
+                        value={tiktokHandle}
+                        onChange={(e) => setTiktokHandle(e.target.value)}
+                        required
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={slugCheck !== null && !slugCheck.available}
+                      className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                    >
+                      {t("settings.saveProfile")}
+                    </button>
+                  </form>
+
+                  <div className="desk-panel rounded-xl p-5 space-y-4">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.urlsTitle")}
+                    </h2>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3.5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("settings.publicUrlLabel")}
+                        </span>
                         <button
                           type="button"
-                          onClick={() =>
-                            copyText(`${origin}/overlay/${profile.overlay_token}`, "URL OBS Overlay")
-                          }
-                          className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                          onClick={() => copyText(`${origin}/q/${profile.slug}`, "Public URL")}
+                          className="inline-flex items-center gap-1 rounded bg-slate-200 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700"
                         >
-                          <Copy className="h-3 w-3" /> Salin
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleRotateOverlay}
-                          className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
-                        >
-                          <RefreshCw className="h-3 w-3" /> Rotate
+                          <Copy className="h-3 w-3" /> {t("common.copy")}
                         </button>
                       </div>
+                      <p className="break-all font-mono text-xs text-amber-700 dark:text-amber-300">
+                        {origin}/q/{profile.slug}
+                      </p>
                     </div>
-                    <p className="break-all font-mono text-xs text-emerald-300">
-                      {origin}/overlay/{profile.overlay_token}
-                    </p>
-                  </div>
 
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-300">
-                        Webhook Routing Key
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleRotateWebhook}
-                        className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
-                      >
-                        <RefreshCw className="h-3 w-3" /> Rotate Key
-                      </button>
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("settings.obsUrlLabel")}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyText(
+                                `${origin}/overlay/${profile.overlay_token}`,
+                                "OBS Overlay URL"
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded bg-slate-200 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700"
+                          >
+                            <Copy className="h-3 w-3" /> {t("common.copy")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={confirmRotateOverlay}
+                            className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                          >
+                            <RefreshCw className="h-3 w-3" /> {t("settings.rotate")}
+                          </button>
+                        </div>
+                      </div>
+                      <p className="break-all font-mono text-xs text-emerald-700 dark:text-emerald-300">
+                        {origin}/overlay/{profile.overlay_token}
+                      </p>
                     </div>
-                    <p className="break-all font-mono text-xs text-slate-300">
-                      {profile.webhook_key}
-                    </p>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t("settings.webhookKeyLabel")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={confirmRotateWebhook}
+                          className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                        >
+                          <RefreshCw className="h-3 w-3" /> {t("settings.rotateKey")}
+                        </button>
+                      </div>
+                      <p className="break-all font-mono text-xs text-slate-700 dark:text-slate-300">
+                        {profile.webhook_key}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* TAB 2: INTEGRASI WEBHOOK & TIKTOK */}
-            {activeTab === "integrations" && integrations && (
-              <div className="space-y-5">
+              {/* TAB 2: INTEGRASI WEBHOOK & TIKTOK */}
+              {activeTab === "integrations" && integrations && (
                 <div className="grid gap-5 lg:grid-cols-2">
                   <form
                     onSubmit={handleSaveIntegrations}
-                    className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
+                    className="desk-panel rounded-xl p-5 space-y-4"
                   >
-                    <h2 className="text-sm font-bold text-white">Kredensial & TikTok Ingestor</h2>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.credsTitle")}
+                    </h2>
 
-                    <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
-                      <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
-                        <span>Aktifkan TikTok Live Ingestor</span>
+                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3.5">
+                      <label className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                        <span>{t("settings.enableIngestor")}</span>
                         <input
                           type="checkbox"
                           checked={tiktokEnabled}
@@ -612,8 +583,8 @@ export function SettingsPage() {
                           className="h-4 w-4 accent-amber-500"
                         />
                       </label>
-                      <label className="flex items-center justify-between text-xs text-slate-400 cursor-pointer">
-                        <span>EulerStream Override (opsional)</span>
+                      <label className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+                        <span>{t("settings.eulerOverride")}</span>
                         <input
                           type="checkbox"
                           checked={eulerOverride}
@@ -621,128 +592,93 @@ export function SettingsPage() {
                           className="h-4 w-4 accent-amber-500"
                         />
                       </label>
-                      <p className="text-[11px] text-slate-400">
-                        Status saat ini:{" "}
-                        <span className="font-semibold text-amber-300">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("settings.currentStatus")}{" "}
+                        <span className="font-bold text-amber-600 dark:text-amber-300">
                           {integrations.ingestor_status}
                         </span>
                         {integrations.ingestor_last_error && (
-                          <span className="block text-rose-300">
+                          <span className="block text-rose-600 dark:text-rose-300">
                             Error: {integrations.ingestor_last_error}
                           </span>
                         )}
                       </p>
                     </div>
 
-                    {/* Saweria */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-medium text-slate-300">
-                          Saweria Stream Key
-                        </label>
-                        {integrations.saweria.configured ? (
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <span className="font-mono text-emerald-400">
-                              Tersimpan ({integrations.saweria.masked_preview})
+                    {[
+                      {
+                        label: "Saweria Stream Key",
+                        status: integrations.saweria,
+                        val: saweriaKey,
+                        setVal: setSaweriaKey,
+                        field: "saweria_stream_key" as const,
+                        name: "Saweria",
+                      },
+                      {
+                        label: "TikFinity Webhook Secret",
+                        status: integrations.tikfinity,
+                        val: tikfinitySecret,
+                        setVal: setTikfinitySecret,
+                        field: "tikfinity_secret" as const,
+                        name: "TikFinity",
+                      },
+                      {
+                        label: "SociaBuzz Webhook Token",
+                        status: integrations.sociabuzz,
+                        val: sociabuzzToken,
+                        setVal: setSociabuzzToken,
+                        field: "sociabuzz_token" as const,
+                        name: "SociaBuzz",
+                      },
+                    ].map((item) => (
+                      <div key={item.field}>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            {item.label}
+                          </label>
+                          {item.status.configured ? (
+                            <div className="flex items-center gap-2 text-[11px]">
+                              <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                                ({item.status.masked_preview})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => confirmClearSecret(item.field, item.name)}
+                                className="text-rose-600 dark:text-rose-400 hover:underline"
+                              >
+                                {t("common.delete")}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                              -
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleClearSecret("saweria_stream_key")}
-                              className="text-rose-400 hover:underline"
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">Belum diatur</span>
-                        )}
+                          )}
+                        </div>
+                        <input
+                          type="password"
+                          value={item.val}
+                          onChange={(e) => item.setVal(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+                        />
                       </div>
-                      <input
-                        type="password"
-                        value={saweriaKey}
-                        onChange={(e) => setSaweriaKey(e.target.value)}
-                        placeholder="Isi untuk mengganti / mengatur key baru..."
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-
-                    {/* TikFinity */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-medium text-slate-300">
-                          TikFinity Webhook Secret
-                        </label>
-                        {integrations.tikfinity.configured ? (
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <span className="font-mono text-emerald-400">
-                              Tersimpan ({integrations.tikfinity.masked_preview})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleClearSecret("tikfinity_secret")}
-                              className="text-rose-400 hover:underline"
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">Belum diatur</span>
-                        )}
-                      </div>
-                      <input
-                        type="password"
-                        value={tikfinitySecret}
-                        onChange={(e) => setTikfinitySecret(e.target.value)}
-                        placeholder="Isi untuk mengganti / mengatur secret baru..."
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-
-                    {/* SociaBuzz */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-medium text-slate-300">
-                          SociaBuzz Webhook Token
-                        </label>
-                        {integrations.sociabuzz.configured ? (
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <span className="font-mono text-emerald-400">
-                              Tersimpan ({integrations.sociabuzz.masked_preview})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleClearSecret("sociabuzz_token")}
-                              className="text-rose-400 hover:underline"
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">Belum diatur</span>
-                        )}
-                      </div>
-                      <input
-                        type="password"
-                        value={sociabuzzToken}
-                        onChange={(e) => setSociabuzzToken(e.target.value)}
-                        placeholder="Isi untuk mengganti / mengatur token baru..."
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
+                    ))}
 
                     <button
                       type="submit"
-                      className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                      className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                     >
-                      Simpan Integrasi
+                      {t("settings.saveIntegrations")}
                     </button>
                   </form>
 
-                  {/* Webhook URLs Siap Salin */}
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-white">URL Webhook Siap Salin</h2>
-                    <p className="text-xs text-slate-400">
-                      Tempel URL di bawah ke dashboard masing-masing platform donasi/bridge.
+                  <div className="desk-panel rounded-xl p-5 space-y-3 h-fit">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.webhookUrlsTitle")}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t("settings.webhookUrlsDesc")}
                     </p>
 
                     {[
@@ -754,297 +690,253 @@ export function SettingsPage() {
                       return (
                         <div
                           key={wh.name}
-                          className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-1.5"
+                          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] p-3.5 space-y-1.5"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-slate-200">{wh.name}</span>
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                              {wh.name}
+                            </span>
                             <button
                               type="button"
-                              onClick={() => copyText(fullUrl, `URL Webhook ${wh.name}`)}
-                              className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                              onClick={() => copyText(fullUrl, `Webhook ${wh.name}`)}
+                              className="inline-flex items-center gap-1 rounded bg-slate-200 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700"
                             >
-                              <Copy className="h-3 w-3" /> Salin
+                              <Copy className="h-3 w-3" /> {t("common.copy")}
                             </button>
                           </div>
-                          <p className="break-all font-mono text-[11px] text-amber-300">{fullUrl}</p>
+                          <p className="break-all font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                            {fullUrl}
+                          </p>
                         </div>
                       );
                     })}
                   </div>
                 </div>
+              )}
 
-                {/* Panel Log Ingestion Terbaru */}
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-bold text-white">Log Ingestion Terbaru</h2>
-                      <p className="text-xs text-slate-400">
-                        50 event terakhir dari TikTok Live & Webhook (untuk debugging).
-                      </p>
-                    </div>
+              {/* TAB 3: MODERATOR */}
+              {activeTab === "moderators" && (
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleCreateModerator}
+                    className="lg:col-span-5 desk-panel rounded-xl p-5 space-y-3 h-fit"
+                  >
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.addModTitle")}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Slug:{" "}
+                      <span className="font-mono text-amber-600 dark:text-amber-300">
+                        {profile?.slug}
+                      </span>
+                    </p>
+                    <input
+                      type="text"
+                      value={newModUsername}
+                      onChange={(e) => setNewModUsername(e.target.value)}
+                      required
+                      placeholder="mod_username"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={newModName}
+                      onChange={(e) => setNewModName(e.target.value)}
+                      required
+                      placeholder={t("auth.displayName")}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="password"
+                      value={newModPassword}
+                      onChange={(e) => setNewModPassword(e.target.value)}
+                      required
+                      minLength={8}
+                      placeholder="Password (min. 8)"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
                     <button
-                      type="button"
-                      onClick={handleRefreshLogs}
-                      disabled={loadingLogs}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium hover:bg-slate-700"
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                     >
-                      <RefreshCw className={`h-3.5 w-3.5 ${loadingLogs ? "animate-spin" : ""}`} />
-                      Refresh
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("settings.addModTitle")}
                     </button>
-                  </div>
+                  </form>
 
-                  {logs.length === 0 ? (
-                    <p className="text-xs text-slate-500">Belum ada event ingestion tercatat.</p>
-                  ) : (
-                    <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
-                      {logs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                            <div className="flex items-center gap-2">
-                              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-200">
-                                {log.source}
-                              </span>
+                  <div className="lg:col-span-7 desk-panel rounded-xl p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.modListTitle")}
+                    </h2>
+                    {moderators.length === 0 ? (
+                      <p className="text-xs text-slate-500">{t("settings.modEmpty")}</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {moderators.map((mod) => (
+                          <div
+                            key={mod.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2.5 text-xs"
+                          >
+                            <div>
+                              <p className="font-bold text-slate-900 dark:text-white">
+                                {mod.display_name}{" "}
+                                <span className="font-mono text-slate-500 dark:text-slate-400">
+                                  @{mod.username}
+                                </span>
+                              </p>
                               <span
-                                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                                  log.processed_status === "PROCESSED"
-                                    ? "bg-emerald-500/20 text-emerald-300"
-                                    : log.processed_status === "FAILED"
-                                      ? "bg-rose-500/20 text-rose-300"
-                                      : "bg-slate-700 text-slate-300"
+                                className={`inline-block mt-1 rounded px-2 py-0.5 text-[10px] font-bold ${
+                                  mod.is_active === 1
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                                 }`}
                               >
-                                {log.processed_status}
+                                {mod.is_active === 1 ? t("common.active") : t("common.inactive")}
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] text-slate-500">
-                              {new Date(log.received_at).toLocaleString("id-ID")}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleModerator(mod)}
+                                className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700"
+                              >
+                                {mod.is_active === 1 ? t("common.inactive") : t("common.active")}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setResetModTarget(mod);
+                                  setResetModPassword("");
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700"
+                              >
+                                <KeyRound className="h-3 w-3" /> Reset
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => confirmDeleteModerator(mod)}
+                                className="rounded border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                                title={t("common.delete")}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
-                          {log.error_message && (
-                            <p className="text-[11px] text-rose-300 mb-1">{log.error_message}</p>
-                          )}
-                          <p className="truncate font-mono text-[11px] text-slate-400">
-                            {log.payload_json}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* TAB 3: MODERATOR */}
-            {activeTab === "moderators" && (
-              <div className="grid gap-5 lg:grid-cols-12">
-                <form
-                  onSubmit={handleCreateModerator}
-                  className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
-                >
-                  <h2 className="text-sm font-bold text-white">Tambah Moderator Baru</h2>
-                  <p className="text-xs text-slate-400">
-                    Moderator login melalui Tab Moderator menggunakan slug{" "}
-                    <span className="font-mono text-amber-300">{profile?.slug}</span>.
-                  </p>
-                  <input
-                    type="text"
-                    value={newModUsername}
-                    onChange={(e) => setNewModUsername(e.target.value)}
-                    required
-                    placeholder="Username (mis: mod_rani)"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    value={newModName}
-                    onChange={(e) => setNewModName(e.target.value)}
-                    required
-                    placeholder="Nama Tampilan"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                  />
-                  <input
-                    type="password"
-                    value={newModPassword}
-                    onChange={(e) => setNewModPassword(e.target.value)}
-                    required
-                    minLength={8}
-                    placeholder="Password (min. 8 karakter)"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+              {/* TAB 4: PROFANITY WORDS */}
+              {activeTab === "profanity" && (
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleAddProfanity}
+                    className="lg:col-span-5 desk-panel rounded-xl p-5 space-y-3 h-fit"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tambah Moderator
-                  </button>
-                </form>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.addFilterTitle")}
+                    </h2>
+                    <input
+                      type="text"
+                      value={newPattern}
+                      onChange={(e) => setNewPattern(e.target.value)}
+                      required
+                      placeholder="Pattern / Regex..."
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newIsRegex}
+                          onChange={(e) => setNewIsRegex(e.target.checked)}
+                          className="h-4 w-4 accent-amber-500"
+                        />
+                        Regex
+                      </label>
+                      <select
+                        value={newAction}
+                        onChange={(e) => setNewAction(e.target.value as "MASK" | "BLOCK")}
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
+                      >
+                        <option value="MASK">MASK (***)</option>
+                        <option value="BLOCK">BLOCK</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("settings.addFilterTitle")}
+                    </button>
+                  </form>
 
-                <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-                  <h2 className="text-sm font-bold text-white">Daftar Moderator</h2>
-                  {moderators.length === 0 ? (
-                    <p className="text-xs text-slate-500">Belum ada moderator terdaftar.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {moderators.map((mod) => (
+                  <div className="lg:col-span-7 desk-panel rounded-xl p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t("settings.filterListTitle")}
+                    </h2>
+                    <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
+                      {profanityWords.map((w) => (
                         <div
-                          key={mod.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs"
+                          key={w.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19] px-3.5 py-2 text-xs"
                         >
-                          <div>
-                            <p className="font-semibold text-white">
-                              {mod.display_name}{" "}
-                              <span className="font-mono text-slate-400">@{mod.username}</span>
-                            </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              {w.pattern}
+                            </span>
+                            {w.is_regex === 1 && (
+                              <span className="rounded bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-700 dark:text-slate-300">
+                                REGEX
+                              </span>
+                            )}
                             <span
-                              className={`inline-block mt-1 rounded px-2 py-0.5 text-[10px] font-bold ${
-                                mod.is_active === 1
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : "bg-slate-800 text-slate-400"
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                w.action === "BLOCK"
+                                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                               }`}
                             >
-                              {mod.is_active === 1 ? "AKTIF" : "NONAKTIF"}
+                              {w.action}
                             </span>
+                            {w.streamer_id === null && (
+                              <span className="rounded bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400">
+                                GLOBAL
+                              </span>
+                            )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          {w.streamer_id !== null && (
                             <button
                               type="button"
-                              onClick={() => handleToggleModerator(mod)}
-                              className="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 hover:bg-slate-700"
-                            >
-                              {mod.is_active === 1 ? "Nonaktifkan" : "Aktifkan"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetModTarget(mod);
-                                setResetModPassword("");
-                              }}
-                              className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 hover:bg-slate-700"
-                            >
-                              <KeyRound className="h-3 w-3" /> Reset Password
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteModerator(mod)}
-                              className="rounded border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
-                              title="Hapus moderator"
+                              onClick={() => confirmDeleteProfanity(w)}
+                              className="rounded border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                              title={t("common.delete")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          </div>
+                          )}
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: PROFANITY WORDS */}
-            {activeTab === "profanity" && (
-              <div className="grid gap-5 lg:grid-cols-12">
-                <form
-                  onSubmit={handleAddProfanity}
-                  className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 h-fit"
-                >
-                  <h2 className="text-sm font-bold text-white">Tambah Filter Kata</h2>
-                  <input
-                    type="text"
-                    value={newPattern}
-                    onChange={(e) => setNewPattern(e.target.value)}
-                    required
-                    placeholder="Kata atau pola regex..."
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                  />
-                  <div className="flex items-center justify-between gap-3">
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={newIsRegex}
-                        onChange={(e) => setNewIsRegex(e.target.checked)}
-                        className="h-4 w-4 accent-amber-500"
-                      />
-                      Gunakan Regex
-                    </label>
-                    <select
-                      value={newAction}
-                      onChange={(e) => setNewAction(e.target.value as "MASK" | "BLOCK")}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                    >
-                      <option value="MASK">MASK (Sensor ***)</option>
-                      <option value="BLOCK">BLOCK (Tolak)</option>
-                    </select>
-                  </div>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tambah Filter
-                  </button>
-                </form>
-
-                <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-                  <h2 className="text-sm font-bold text-white">Daftar Filter Kata</h2>
-                  <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
-                    {profanityWords.map((w) => (
-                      <div
-                        key={w.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-semibold text-white">{w.pattern}</span>
-                          {w.is_regex === 1 && (
-                            <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] text-purple-300">
-                              REGEX
-                            </span>
-                          )}
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              w.action === "BLOCK"
-                                ? "bg-rose-500/20 text-rose-300"
-                                : "bg-amber-500/20 text-amber-300"
-                            }`}
-                          >
-                            {w.action}
-                          </span>
-                          {w.streamer_id === null && (
-                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
-                              GLOBAL
-                            </span>
-                          )}
-                        </div>
-                        {w.streamer_id !== null && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProfanity(w.id)}
-                            className="rounded border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
                   </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </main>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
-      {/* Modal Reset Password Moderator */}
       {resetModTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleResetModPassword}
-            className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4"
+            className="w-full max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121826] p-5 space-y-4 shadow-2xl"
           >
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               Reset Password @{resetModTarget.username}
             </h3>
             <input
@@ -1053,27 +945,27 @@ export function SettingsPage() {
               onChange={(e) => setResetModPassword(e.target.value)}
               required
               minLength={8}
-              placeholder="Password baru (min. 8 karakter)"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              placeholder="New password (min. 8)"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F19] px-3 py-2 text-sm text-slate-900 dark:text-white"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setResetModTarget(null)}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold"
               >
-                Batal
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950"
+                className="rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
               >
-                Simpan Password
+                {t("common.save")}
               </button>
             </div>
           </form>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

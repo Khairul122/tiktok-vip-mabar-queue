@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Clock } from "lucide-react";
 
 interface AfkCountdownProps {
   deadlineAt: string | null;
@@ -55,13 +56,14 @@ export function AfkCountdown({
     ? "bg-rose-500/20 text-rose-300 border-rose-500/50 animate-pulse"
     : isUrgent
       ? "bg-amber-500/20 text-amber-300 border-amber-500/50"
-      : "bg-sky-500/15 text-sky-300 border-sky-500/40";
+      : "bg-cyan-500/15 text-cyan-300 border-cyan-500/40";
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${colorClass} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tracking-tight ${colorClass} ${className}`}
     >
-      {isExpired ? "AFK EXPIRED" : `AFK ${formatted}`}
+      <Clock className="h-3 w-3 shrink-0" />
+      {isExpired ? "AFK EXPIRED" : formatted}
     </span>
   );
 }
